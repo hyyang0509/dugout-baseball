@@ -1,7 +1,7 @@
 // DUGOUT simulation v4. Seeded randomness, browser-independent engine.
-import {STORIES,STORY_BY_ID,RARITY_WEIGHT,RARITY_LABEL,traitsOf,TRAIT_LABELS,TRAIT_HINTS} from './stories.js?v=41';
+import {STORIES,STORY_BY_ID,RARITY_WEIGHT,RARITY_LABEL,traitsOf,TRAIT_LABELS,TRAIT_HINTS} from './stories.js?v=42';
 export {STORIES,RARITY_LABEL,TRAIT_LABELS,TRAIT_HINTS};
-import {formatFor,startPlayoffs,advancePlayoffs,seriesDone,seriesGame,migratePlayoffs,playoffPicture,teamAlive} from './postseason.js?v=41';
+import {formatFor,startPlayoffs,advancePlayoffs,seriesDone,seriesGame,migratePlayoffs,playoffPicture,teamAlive} from './postseason.js?v=42';
 export const VERSION=5;
 export const SEASON_GAMES=81;
 // v2.7: more stories, shown less often (was .40).
@@ -379,6 +379,13 @@ export function findTradeProposal(s,data,fromTeam,opponent){
  }
  return null;
 }
+export const AI_DEADLINE_WINDOW=20,AI_DEADLINE_RATE=.15;
+function aiDeadlineTrade(s,data){
+ const pick=kind=>{const ids=data.teams.map(t=>t.id).filter(id=>id!==s.teamId&&teamStrategy(s,data,id)===kind);return ids[Math.floor(random(s)*ids.length)];};
+ const buyer=pick('contender'),seller=pick('rebuilding');if(!buyer||!seller)return null;
+ const offer=findTradeProposal(s,data,buyer,seller);if(!offer)return null;
+ executeTrade(s,data,offer);return offer;
+}
 export function makeEvent(s,data,forcedType=null){
  const own=rosterFor(s,data,s.teamId).filter(p=>!s.condition[p.id].injury);if(!own.length)return;
  const p=own[Math.floor(random(s)*own.length)],roll=random(s);
@@ -457,6 +464,8 @@ export function nextDay(s,data,options={}){
   }
   if(random(s)<.55){const clubs=data.teams.filter(t=>t.id!==s.teamId),id=clubs[Math.floor(random(s)*clubs.length)].id;const r=random(s);const e=storyEvent(s,data,id,r<.25?'injury':r<.85?'clubhouse':'offfield');if(e?.type==='clubhouse'||e?.type==='offfield'&&e.options){const available=e.options.map((o,i)=>i).filter(i=>eventChoiceStatus(s,data,e,i).ok),choice=available[Math.floor(random(s)*available.length)];applyClubhouseChoice(s,data,e,choice);e.text+=` 球團處理：${e.choices[choice]}。${e.options[choice].description}`;}publishEvent(s,e);}
  }
+ // Deadline market (v4.0): in the last 20 days before the deadline, contenders buy from rebuilding clubs.
+ if(s.phase==='regular'){const left=tradeDeadline(s)-s.day;if(left>0&&left<=AI_DEADLINE_WINDOW&&random(s)<AI_DEADLINE_RATE)aiDeadlineTrade(s,data);}
  if(s.phase==='regular'&&!s.aiOnly){const left=tradeDeadline(s)-s.day;
   if(left===7||left===1)addNews(s,{category:'trade',teamIds:[s.teamId],title:left===7?'交易截止倒數 7 天':'明天就是交易截止日',text:`爭冠球隊：${data.teams.filter(t=>teamStrategy(s,data,t.id)==='contender').map(t=>t.zh).join('、')}。重建球隊：${data.teams.filter(t=>teamStrategy(s,data,t.id)==='rebuilding').map(t=>t.zh).join('、')}。交易提案會更頻繁。`});
   if(left===0)addNews(s,{category:'trade',teamIds:[s.teamId],title:'交易截止，名單底定',text:'本季交易窗口關閉，各隊將以現有陣容拚戰到季末。'});}
@@ -482,6 +491,11 @@ export function salaryOf(p){const pay=LEAGUE_PAY[p.league]??1;const base=marketS
 export function salaryFor(s,p){return s?.salaries?.[p.id]??salaryOf(p);}
 export const contractYears=(s,p)=>s?.contracts?.[p.id]??1;
 export function payroll(s,data,teamId){return rosterFor(s,data,teamId).reduce((sum,p)=>sum+salaryFor(s,p),0);}
+// Luxury tax (v4.0): the league line is the median club payroll x LUXURY_MARGIN. Each new season the board funds
+// payroll only up to the line; the club pays wages above it itself, plus a tax that grows in consecutive years.
+export const LUXURY_MARGIN=1.35,LUXURY_RATES=[.3,.5];
+export function luxuryLine(s,data){const pays=data.teams.map(t=>payroll(s,data,t.id)).sort((a,b)=>a-b),n=pays.length,mid=n%2?pays[(n-1)/2]:(pays[n/2-1]+pays[n/2])/2;return Math.round(mid*LUXURY_MARGIN/100000)*100000;}
+export function luxuryTax(over,streak){return over>0&&streak>0?Math.round(over*LUXURY_RATES[Math.min(streak,LUXURY_RATES.length)-1]/10000)*10000:0;}
 export function salaryFractionRemaining(s){const plan=s.salaryPlan||{start:0,end:seasonGames(s),fraction:1};return Math.max(0,plan.fraction*(plan.end-s.day)/Math.max(1,plan.end-plan.start));}
 export function dailySalary(s,data,teamId){const plan=s.salaryPlan;return Math.round(payroll(s,data,teamId)*(plan?plan.fraction/Math.max(1,plan.end-plan.start):1/seasonGames(s)));}
 export function remainingSalary(s,data,teamId){return Math.ceil(payroll(s,data,teamId)*salaryFractionRemaining(s));}
