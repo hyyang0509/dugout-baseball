@@ -448,3 +448,5 @@ html[data-theme=dark] .gm-field input,html[data-theme=dark] .gm-field select{bac
 /* v3.9: while a modal is open, the toast moves to the top so it never covers the modal's last lines. */
 body:has(#modal-root .modal-backdrop) #toast{bottom:auto;top:calc(14px + env(safe-area-inset-top));transform:translate(-50%,-20px)}
 body:has(#modal-root .modal-backdrop) #toast.show{transform:translate(-50%,0)}
+
+@media(min-width:1100px){.stats-grid.offseason-stats{grid-template-columns:repeat(5,minmax(0,1fr))}}

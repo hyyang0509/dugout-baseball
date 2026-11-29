@@ -1,7 +1,7 @@
 // World offseason: expiring contracts, a cross-league free-agent market, foreign-player
 // quotas, then the usual aging/retirement/rookie rollover for every league.
-import {advanceSeason, contractAsk, releaseCheck, releasePlayer, salaryFor, overall, hasBat, hasPitch, teamOf, random, addNews, salaryOf, marketSalary, LEAGUE_PAY, teamStrategy, playerAge, positionsOf, worldRating} from './engine.js?v=41';
-import {LEAGUE_ORDER, LEAGUE_NAME, HOME_LEAGUE, isForeign, userSeason, worldDatas, finishWorld, ensureContracts, trimAI} from './world.js?v=41';
+import {advanceSeason, contractAsk, releaseCheck, releasePlayer, salaryFor, overall, hasBat, hasPitch, teamOf, random, addNews, salaryOf, marketSalary, LEAGUE_PAY, teamStrategy, playerAge, positionsOf, worldRating, payroll, luxuryLine, luxuryTax, moneyScale, LUXURY_MARGIN} from './engine.js?v=42';
+import {LEAGUE_ORDER, LEAGUE_NAME, HOME_LEAGUE, isForeign, userSeason, worldDatas, finishWorld, ensureContracts, trimAI} from './world.js?v=42';
 
 // How attractive a league is to a free agent, on top of the money.
 // v2.0: gaps narrowed so more players cross leagues.
@@ -16,6 +16,12 @@ const MAX_AI_SIGNINGS = 4, MAX_BID_YEARS = 4;
 // Posting (入札): NPB/CPBL stars under contract may ask to move to MLB.
 export const POSTING_MIN = 53, POSTING_FEE = 0.2;
 const POST_APPROVE = {rebuilding: 0.8, balanced: 0.5, contender: 0.35};
+// v4.0: AI signing bonus as a share of salary x years, by club strategy [min, max].
+export const AI_BONUS = {contender: [0.4, 1.1], balanced: [0.2, 0.7], rebuilding: [0.05, 0.35]};
+// The user's offseason bids may take next year's payroll at most this far over the luxury line.
+export const BID_PAYROLL_LIMIT = 1.2;
+// AI clubs stop bidding once a signing would take them this far over the line.
+const AI_PAYROLL_LIMIT = 1.05;
 
 const isPitcherOnly = p => hasPitch(p) && !hasBat(p);
 const sameRole = (a, b) => isPitcherOnly(a) === isPitcherOnly(b);
@@ -111,7 +117,7 @@ export function startOffseason(previous, bases) {
         if (id === w.userLeague && t.id === w.teamId) { const {ask, floor} = contractAsk(s, p, id); userExpiring.push({...entry, keep: true, years: contractLength(p, year, .5), ask, floor, salary: ask}); return; }
         // Young players are still under club control; low-level ones stay on as depth.
         if (ovr < MARKET_FLOOR[id] || controlled) { resigned[id].push(p.id); return; }
-        let keep = rank < 12 ? 0.7 : rank < 26 ? 0.5 : 0.25;
+        let keep = rank < 5 ? 0.9 : rank < 12 ? 0.7 : rank < 26 ? 0.5 : 0.25;
         if (age >= 31) keep *= strategy === 'rebuilding' ? 0.4 : strategy === 'contender' ? 1.15 : 0.85;
         if (random(user) < keep) resigned[id].push(p.id); else freeAgents.push(entry);
       });
@@ -141,7 +147,8 @@ export function startOffseason(previous, bases) {
     }
   }
   freeAgents.sort((a, b) => b.ovr - a.ovr || a.name.localeCompare(b.name));
-  w.offseason = {year, freeAgents, resigned, userExpiring, userControlled, postingRequests, bids: {}};
+  const luxury = Object.fromEntries(LEAGUE_ORDER.map(id => [id, luxuryLine(w.leagues[id], datas[id])]));
+  w.offseason = {year, freeAgents, resigned, userExpiring, userControlled, postingRequests, bids: {}, luxury};
   const posted = freeAgents.filter(r => r.posting).length;
   addNews(user, {category: 'world', teamIds: [], title: `${year} 休賽季開始：自由球員市場開張`, text: `四個聯盟共有 ${freeAgents.length - posted} 名自由球員進入市場，另有 ${posted} 名日職、中職球員透過入札挑戰美職；你的球隊有 ${userExpiring.length} 名球員合約到期${postingRequests.length ? `，${postingRequests.length} 名球員提出入札請求` : ''}。`});
   return w;
@@ -192,6 +199,30 @@ export function releaseInOffseason(w, bases, id) {
   return r;
 }
 
+const money = n => Math.round(n).toLocaleString('en-US');
+/** Luxury line used in this offseason (saves from before v4.0 compute it on the spot). */
+export function luxuryLineOf(w, datas, league) {
+  return w.offseason?.luxury?.[league] ?? luxuryLine(w.leagues[league], datas[league]);
+}
+/** The user's committed payroll for next season: continuing deals, re-signings and other bids (excluding one id). */
+export function nextPayroll(w, datas, exceptId = null) {
+  const o = w.offseason, s = userSeason(w), league = w.userLeague;
+  let sum = 0;
+  for (const p of clubPlayers(w, datas, league, w.teamId)) {
+    const left = s.contracts?.[p.id] ?? 1;
+    if (left > 1) { sum += s.pendingSalary?.[p.id] ?? salaryFor(s, p); continue; }
+    const ctl = o.userControlled?.find(r => r.id === p.id);
+    if (ctl) { sum += ctl.salary; continue; }
+    const exp = o.userExpiring.find(r => r.id === p.id);
+    if (exp?.keep) sum += exp.salary ?? leagueSalary(p, league);
+  }
+  for (const pid of Object.keys(o.bids)) {
+    if (pid === exceptId) continue;
+    const fa = o.freeAgents.find(r => r.id === pid), p = fa && datas[fa.league].players.find(q => q.id === pid);
+    if (p) sum += leagueSalary(p, league);
+  }
+  return sum;
+}
 /** Checks a bid for the user's club. Returns {ok, reason}. */
 export function bidStatus(w, datas, id, {bonus, years}) {
   const o = w.offseason, fa = o?.freeAgents.find(r => r.id === id);
@@ -204,6 +235,11 @@ export function bidStatus(w, datas, id, {bonus, years}) {
   const committed = Object.entries(o.bids).filter(([pid]) => pid !== id).reduce((sum, [, b]) => sum + b.bonus, 0);
   if (bonus + committed > cash) return {ok: false, reason: `簽約金總額超過球團現金（US$${Math.round(cash).toLocaleString('en-US')}）。`};
   const p = datas[fa.league].players.find(q => q.id === id);
+  const line = luxuryLineOf(w, datas, league);
+  if (p && line) {
+    const next = nextPayroll(w, datas, id) + leagueSalary(p, league), cap = line * BID_PAYROLL_LIMIT;
+    if (next > cap) return {ok: false, reason: `簽下後下季薪資約 US$${money(next)}，超過豪華稅門檻 US$${money(line)} 的 ${Math.round(BID_PAYROLL_LIMIT * 100)}%（上限 US$${money(cap)}）。`};
+  }
   if (p && isForeign(p, league)) {
     const roster = clubPlayers(w, datas, league, w.teamId).filter(q => !o.userExpiring.some(r => r.id === q.id && !r.keep));
     const pending = Object.keys(o.bids).filter(pid => pid !== id).map(pid => o.freeAgents.find(r => r.id === pid)).filter(r => r && HOME_LEAGUE[r.origin] !== league).length;
@@ -257,7 +293,12 @@ export function completeOffseason(previous, bases) {
   // 2. Free agents leave their clubs before anyone bids (posted players stay until sold).
   const free = new Set(market.filter(r => !r.posting).map(r => r.id));
   const rosters = {};
-  for (const id of LEAGUE_ORDER) for (const t of datas[id].teams) rosters[t.id] = {league: id, players: pools[id].filter(p => p.team_id === t.id && !free.has(p.id)), signings: 0};
+  const lines = Object.fromEntries(LEAGUE_ORDER.map(id => [id, luxuryLineOf(w, datas, id)]));
+  for (const id of LEAGUE_ORDER) for (const t of datas[id].teams) {
+    const players = pools[id].filter(p => p.team_id === t.id && !free.has(p.id));
+    const pay = players.reduce((sum, p) => sum + (salaries[id][p.id] ?? leagueSalary(p, id)), 0);
+    rosters[t.id] = {league: id, players, signings: 0, pay, strategy: teamStrategy(w.leagues[id], datas[id], t.id)};
+  }
   const moves = [], departed = [], userSigned = [], userLost = [], returns = [], postings = [];
   let bonusPaid = 0, feeIncome = 0;
   const homeClub = (league, origin) => { const teams = Object.entries(rosters).filter(([id, c]) => c.league === league && id !== w.teamId); return teams.sort((a, b) => a[1].players.length - b[1].players.length || a[0].localeCompare(b[0]))[0]?.[0]; };
@@ -279,8 +320,9 @@ export function completeOffseason(previous, bases) {
       if (club.signings >= MAX_AI_SIGNINGS) continue;
       if (isForeign(p, league) && foreignCount(club.players, league) >= FOREIGN_QUOTA[league]) continue;
       if (!clubNeeds(club.players, p)) continue;
-      const years = contractLength(p, year, random(user));
-      const bonus = Math.round(leagueSalary(p, league) * years * (0.1 + random(user) * 0.5) / 10000) * 10000;
+      if (club.pay + leagueSalary(p, league) > lines[league] * AI_PAYROLL_LIMIT) continue;
+      const years = contractLength(p, year, random(user)), [lo, hi] = AI_BONUS[club.strategy] || AI_BONUS.balanced;
+      const bonus = Math.round(leagueSalary(p, league) * years * (lo + random(user) * (hi - lo)) / 10000) * 10000;
       offers.push({teamId, league, bonus, years});
     }
     if (!offers.length) {
@@ -300,7 +342,7 @@ export function completeOffseason(previous, bases) {
     pools[fromLeague] = pools[fromLeague].filter(q => q.id !== p.id);
     const moved = {...p, team_id: best.teamId, league: best.league};
     pools[best.league].push(moved); where.set(p.id, best.league);
-    club.players.push(moved); club.signings++;
+    club.players.push(moved); club.signings++; club.pay += leagueSalary(p, best.league);
     if (fromLeague !== best.league) { delete contracts[fromLeague][p.id]; delete salaries[fromLeague][p.id]; }
     contracts[best.league][p.id] = best.years; salaries[best.league][p.id] = leagueSalary(p, best.league); signed.add(p.id);
     const move = {id: p.id, name: p.name, ovr: fa.ovr, fromLeague: fa.league, fromTeam: fa.teamId, toLeague: best.league, toTeam: best.teamId, years: best.years, bonus: best.bonus, posting: !!fa.posting, returning: !!best.returning};
@@ -352,7 +394,7 @@ export function completeOffseason(previous, bases) {
   for (const id of LEAGUE_ORDER) pools[id] = pools[id].filter(p => !gone.has(p.id));
   // 5. Hand each league its new player pool, then run the normal yearly rollover.
   const teamName = (league, teamId) => bases[league].teams.find(t => t.id === teamId)?.zh || teamId;
-  const leagues = {};
+  const leagues = {}, taxReport = {};
   user.finance[w.teamId].cash -= bonusPaid;
   for (const id of LEAGUE_ORDER) {
     const s = w.leagues[id];
@@ -362,6 +404,7 @@ export function completeOffseason(previous, bases) {
     next.contracts = contracts[id];
     next.salaries = salaries[id];
     ensureContracts(next, {players: next.playerPool});
+    taxReport[id] = fundClubs(s, next, {...bases[id], players: next.playerPool}, lines[id], id === w.userLeague ? {[w.teamId]: bonusPaid} : {});
     if (id !== w.userLeague) { next.aiOnly = true; trimAI(next); }
     leagues[id] = next;
   }
@@ -369,6 +412,10 @@ export function completeOffseason(previous, bases) {
   for (const r of refused) addNews(nextUser, {category: 'trade', teamIds: [w.teamId], title: `${r.name} 拒絕續約`, text: `球團開價年薪 US$${(r.salary || 0).toLocaleString('en-US')}，低於他的期待，他選擇投入自由球員市場。`});
   const cross = moves.filter(m => m.fromLeague !== m.toLeague);
   nextUser.offseason.market = {userSigned, userLost, bonusPaid, feeIncome, moves: moves.slice(0, 40), cross: cross.slice(0, 40), departed: departed.length, total: moves.length, crossTotal: cross.length, returns, postings};
+  { const t = taxReport[w.userLeague], mine = t.taxed.find(x => x.teamId === w.teamId);
+    nextUser.offseason.market.luxury = {line: t.line, taxed: t.taxed, mine: mine || null};
+    if (t.taxed.length) addNews(nextUser, {category: 'world', teamIds: t.taxed.map(x => x.teamId), title: `${LEAGUE_NAME[w.userLeague]}豪華稅：${t.taxed.length} 隊超過門檻`, text: `本季豪華稅門檻 US$${money(t.line)}（遊戲設定，聯盟薪資中位數的 ${Math.round(LUXURY_MARGIN * 100)}%）。` + t.taxed.map(x => `${teamName(w.userLeague, x.teamId)} 超出 US$${money(x.over)}，繳稅 US$${money(x.tax)}`).join('；') + '。'});
+    if (mine) addNews(nextUser, {category: 'trade', teamIds: [w.teamId], title: `繳交豪華稅 US$${money(mine.tax)}`, text: `下季薪資 US$${money(mine.pay)}，超過門檻 US$${money(t.line)}。董事會只補助門檻以內的薪資，超出的 US$${money(mine.over)} 由球團自行負擔，另課 ${Math.round(mine.rate * 100)}% 豪華稅${mine.streak > 1 ? `（連續第 ${mine.streak} 年，稅率提高）` : ''}。`}); }
   const myFill = fillers.filter(f => f.teamId === w.teamId);
   if (myFill.length) addNews(nextUser, {category: 'trade', teamIds: [w.teamId], title: '補強板凳深度', text: `名單守位或人數不足，球團簽下：${myFill.map(f => f.name).join('、')}（一年約）。`});
   for (const r of postings) addNews(nextUser, {category: 'world', teamIds: r.teamId === w.teamId ? [w.teamId] : [], title: r.sold ? `入札成功：${r.name} 加盟${teamName('MLB', r.move.toTeam)}` : `入札無人得標：${r.name} 留在${teamName(r.league, r.teamId)}`, text: r.sold ? `${teamName(r.league, r.teamId)}收到轉隊費 US$${r.move.fee.toLocaleString('en-US')}。${r.move.years} 年合約。` : '沒有美職球隊出價，合約照舊。'});
@@ -385,6 +432,29 @@ export function completeOffseason(previous, bases) {
   const out = {...w, leagues, year: nextUser.year};
   delete out.offseason;
   return out;
+}
+
+/**
+ * New-season money with the luxury tax. The board tops cash up to (payroll up to the line + operating reserve),
+ * but it does not refund money the club chose to spend: this offseason's signing bonuses, and last year's luxury tax
+ * and wages above the line. Wages above the line come out of the club's own cash, and the overage is taxed
+ * (higher in consecutive years).
+ */
+function fundClubs(prev, next, data, line = luxuryLine(next, data), bonuses = {}) {
+  const reserve = 20000000 * moneyScale(next), taxed = [];
+  for (const t of data.teams) {
+    const f = next.finance[t.id]; if (!f) continue;
+    const pay = payroll(next, data, t.id), over = Math.max(0, pay - line);
+    const streak = over > 0 ? (prev.finance?.[t.id]?.taxStreak || 0) + 1 : 0, tax = luxuryTax(over, streak);
+    const old = prev.finance?.[t.id] || {}, carry = (bonuses[t.id] || 0) + (old.luxuryTax || 0) + (old.luxuryOver || 0);
+    const opening = f.openingCash ?? old.cash ?? f.cash, grant = Math.max(0, Math.ceil(Math.min(pay, line) + reserve - opening - carry));
+    f.cash = opening + grant - tax; f.income = grant; f.taxStreak = streak; f.luxuryTax = tax; f.luxuryOver = over; f.luxuryLine = line;
+    f.operatingCost = (f.operatingCost || 0) + tax;
+    const year = next.year || '';
+    f.ledger = [{day: 0, type: 'funding', label: `${year} 球季董事會補助`, income: grant, salary: 0, cost: 0, attendance: 0, net: grant}];
+    if (tax) { f.ledger.unshift({day: 0, type: 'tax', label: `${year} 豪華稅`, income: 0, salary: 0, cost: tax, attendance: 0, net: -tax}); taxed.push({teamId: t.id, pay, over, tax, streak, rate: tax / over}); }
+  }
+  return {line, taxed};
 }
 
 /** Whole offseason with no user input (tests and quick rollovers). */

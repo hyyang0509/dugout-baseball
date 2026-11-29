@@ -9,7 +9,7 @@
 
 ## 存檔與引擎
 
-- 世界存檔鍵：dugout.world.v1（v3.3 起在 IndexedDB，見 v3.3）；dugout.save.v1 等是 v0.7 以前的單一聯盟存檔，不再使用。engine VERSION=5。
+- 世界存檔鍵：dugout.world.v1（v3.3 起在 IndexedDB，見 v3.3）；dugout.save.v1 等是 v0.7 以前的單一聯盟存檔，不再使用。engine VERSION=5。v4.0 起世界模式換季時的董事會補助改由 offseason.js fundClubs 計算（豪華稅）。
 - year/career/playerPool/offseason 保存年度演化；讀取時先 seasonData(base,save)，再 migrateSeason。
 - advanceSeason 克隆舊存檔後演化。重新開局必須使用獨立的 baseData 初始名單。
 - 世界存檔用 world.packWorld 寫入：playerPool 中與原始快照相同的靜態欄位（STATIC_KEYS：來源網址、原文姓名、資料來源、投打、背號等）不寫入，restoreWorld 一開始以 unpackPools 依球員 id 從目前 bases 補回。新增會在比賽中改變的欄位時，不可放進 STATIC_KEYS。非使用者聯盟 trimAI 時清掉 s.offseason（年度變化清單只給使用者聯盟看）。
@@ -186,3 +186,17 @@
 - styles.css：有視窗（#modal-root .modal-backdrop）時，提示訊息 #toast 改到畫面上方（CSS :has），不再蓋住視窗底部的文字。不支援 :has 的舊瀏覽器維持原位置。
 - fetch_asia_rosters.py 的 positions_note：中職不再寫「日職內外野細分守位」；roster_cpbl.json 的同一欄位同步修正（只改說明文字，generated_at 不變，不影響存檔）。
 - 資產版本號 v=41。
+
+## v4.0 平衡：豪華稅、電腦 GM
+
+- engine.js：LUXURY_MARGIN=1.35、LUXURY_RATES=[.3,.5]；luxuryLine(s,data)＝球隊薪資中位數 × 1.35（取到 10 萬）；luxuryTax(over,streak)。
+- engine.js nextDay：例行賽交易截止前 AI_DEADLINE_WINDOW=20 天內，每天 AI_DEADLINE_RATE=0.15 機率執行 aiDeadlineTrade：隨機挑一支爭冠隊（非使用者）用 findTradeProposal 向一支重建隊買人，成交照常寫 tradeLog 與新聞。aiOnly 聯盟也會跑。這會多消耗 random(s)，同種子的結果和 v3.9 不同。
+- offseason.js startOffseason：w.offseason.luxury＝四個聯盟當季的門檻（以本季薪資算）；出價檢查與完成休賽季的課稅都用這個值。舊存檔沒有這欄時，luxuryLineOf 會現算。AI 到期續約機率：前 5 名 0.9。
+- bidStatus：nextPayroll(w,datas,exceptId)（合約未滿用 pendingSalary 或 salaryFor；userControlled 用新年薪；userExpiring 中 keep 的用開價；加上其他出價者的 leagueSalary）＋這位的年薪，不得超過門檻 × BID_PAYROLL_LIMIT（1.2）。
+- completeOffseason：rosters[team] 多了 pay（下季薪資）與 strategy。AI 出價：pay＋年薪超過門檻 × 1.05 就不出價；簽約金倍率依 AI_BONUS[strategy]。
+- fundClubs(prev,next,data,line,bonuses)：取代 advanceSeason 在世界模式下算好的補助（advanceSeason 用的是行情薪資，因為當時 next.salaries 還沒設定）。grant＝max(0, min(薪資,門檻)＋2,000 萬×聯盟比例 − openingCash − carry)，carry＝本休賽季簽約金（只有使用者，AI 簽約金本來就不扣現金）＋上季 luxuryTax＋上季 luxuryOver。cash＝openingCash＋grant−tax。finance 多了 taxStreak、luxuryTax、luxuryOver、luxuryLine；有稅時 ledger 第一筆是 type 'tax'。
+- nextUser.offseason.market.luxury＝{line, taxed:[{teamId,pay,over,tax,streak,rate}], mine}；繳稅會發新聞。
+- 單一聯盟（非世界模式）的 advanceSeason 沒有改，仍然補滿到「薪資＋2,000 萬」。
+- 模擬（MLB，每年拿七成現金砸簽約金）：v3.9 簽約金每年都會被補回（現金一直約 1.15 億）；v4.0 簽了 7,500 萬之後，下一個休賽季只剩約 1,800 萬能用，現金沒有變負。日職、韓職各模擬兩季，沒有球隊被課稅；測試檢查 AI 球隊薪資都在門檻的 1.6 倍以內。
+- 資產版本號 v=42。
+
