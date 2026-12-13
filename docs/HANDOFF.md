@@ -16,6 +16,7 @@
 - 先發投手：chooseStarter 先在輪值中找體力 ≥ 70、最久沒先發（condition.lastStart）的人；都不行才退回依體力與能力挑選。
 - 球員姓名連結：app.js 的 MutationObserver 在 #app 與 #modal-root 變動後呼叫 linkifyNames，把一般文字中的現役球員姓名換成 .player-link 按鈕（data-action="player"，含 data-league）。按鈕、select、svg、.profile-header 與 [data-nolink] 內不處理；要排除某區塊就加 data-nolink。player 動作會記住原本的視窗（modal.back），關閉後回去。
 - 事件：EVENT_RATE=.25；drawStory 以 s.storyLast（{id:{y,d}}）做冷卻（STORY_COOLDOWN，模板可用 cooldown 覆寫），模板的 leagues 限定聯盟、scene 指定插圖（art.js 讀 STORY_BY_ID）。新模板只能用 cast 鍵 p（打者或任何人）與 q（投手），測試會以真實球員逐一建構並執行每個選項。
+- 導覽（v4.2.1）：頁面清單在 app.js navList()；手機底部導覽由 mobileNav() 切成前 4 頁常駐、其餘放進「更多」（modal type 'more-nav'），新增頁面時不必另外改手機導覽。比分、賽果的隊名用 short(id)（SHORT_NAME 對照日職、中職；其他聯盟用 abbr）。
 - 球員庫（page 'players'）：pdbRows 由各聯盟 rosterFor 組出，搜尋只重繪 #pdb-results 以保留輸入焦點；其他聯盟能力用 ovrView，不洩漏未偵查的真實數值。
 - 虛構新人姓名依聯盟（engine.js ROOKIE_NAMES），並避開同聯盟現有球員姓名。
 - 電腦球隊每場開賽前自動重排九人打線；玩家球隊預設自動，手動調整後（`state.manualLineup`）改用玩家打線，僅替補傷兵與疲勞球員。守位必須完整且不重複。
