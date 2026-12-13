@@ -13,6 +13,8 @@ const bases = Object.fromEntries(W.LEAGUE_ORDER.map(id => [id, W.toWorldScale(id
 const hist = (year, o = {}) => ({year, teamId: 'x', team: 'X', league: 'MLB', w: 41, l: 40, grade: 60, champion: false, fired: false, difficulty: 'normal', playoffs: false, rounds: 0, budgetPct: .5, share: 1, titleIds: [], ...o});
 function world(league = 'CPBL', seed = 3) {
   const w = W.makeWorld(bases, league, bases[league].teams[0].id, seed);
+  // Fixed world id: job offers are hashed from it, so the tests do not depend on the clock.
+  w.createdAt = '2026-11-24T00:00:00.000Z';
   w.gm = {name: '測試', createdAt: '2026-11-24T00:00:00.000Z'};
   const s = W.userSeason(w); setDifficulty(s, 'normal', {initial: true}); ensureFront(s, W.worldDatas(w, bases)[league]);
   J.ensureContract(w, W.worldDatas(w, bases));

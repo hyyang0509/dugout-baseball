@@ -61,7 +61,7 @@ export function makeWorld(bases, userLeague, teamId, seed = Date.now()) {
     leagues[id] = s;
   });
   const createdAt = new Date().toISOString();
-  return {kind: 'world', worldVersion: WORLD_VERSION, userLeague, teamId, year: leagues[userLeague].year, leagues, digest: [], createdAt, records: emptyRecords(leagues[userLeague].year, createdAt + '|' + (seed >>> 0))};
+  return {kind: 'world', worldVersion: WORLD_VERSION, userLeague, teamId, year: leagues[userLeague].year, leagues, digest: [], createdAt, records: emptyRecords(leagues[userLeague].year, 'seed|' + (seed >>> 0))};
 }
 
 // Contracts: years left including the current season (1 = expires after this season).
