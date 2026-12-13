@@ -526,3 +526,139 @@ html[data-theme=dark] .award-badge.gold{color:#f2c14e}
 .ovr-line .pot-badge{margin-left:0}
 .rank-tag{margin-left:0;white-space:nowrap}
 @media(max-width:640px){.profile-header{align-items:flex-start}.profile-header .profile-portrait{width:72px;height:72px}}
+
+/* v4.2.2 淺色模式對比：只在淺色模式把放在米色底上的淡灰綠字調暗到 4.5:1 以上（對 #efe7d2 計算，色相不變；放在深色底上的元素不在此列）。:where() 不加權重，較明確的規則仍優先。 */
+:where(html:not([data-theme=dark])) .nav-caption{color:#616960}
+:where(html:not([data-theme=dark])) .nav-item{color:#5e6961}
+:where(html:not([data-theme=dark])) .text-btn{color:#606963}
+:where(html:not([data-theme=dark])) .breadcrumb{color:#606963}
+:where(html:not([data-theme=dark])) .save-state{color:#5f6961}
+:where(html:not([data-theme=dark])) .save-state.warning{color:#915931}
+:where(html:not([data-theme=dark])) .eyebrow{color:#5a6b5b}
+:where(html:not([data-theme=dark])) .page-heading p{color:#606861}
+:where(html:not([data-theme=dark])) .stat-card>span{color:#61685e}
+:where(html:not([data-theme=dark])) .stat-card small{color:#62685d}
+:where(html:not([data-theme=dark])) .stat-card p{color:#60695e}
+:where(html:not([data-theme=dark])) .chip{color:#606956}
+:where(html:not([data-theme=dark])) .matchup>div>span:last-child{color:#61685a}
+:where(html:not([data-theme=dark])) .starter-select{color:#606a57}
+:where(html:not([data-theme=dark])) .controls-note{color:#626858}
+:where(html:not([data-theme=dark])) .small-muted{color:#60695d}
+:where(html:not([data-theme=dark])) .news-icon{color:#566c4a}
+:where(html:not([data-theme=dark])) .news-item p{color:#606958}
+:where(html:not([data-theme=dark])) .news-item small{color:#60695a}
+:where(html:not([data-theme=dark])) .inline-link{color:#546d45}
+:where(html:not([data-theme=dark])) .manager-note .eyebrow{color:#5b6b4a}
+:where(html:not([data-theme=dark])) .manager-note p{color:#606856}
+:where(html:not([data-theme=dark])) .news-alert p{color:#6c6647}
+:where(html:not([data-theme=dark])) .news-alert .eyebrow{color:#6e6744}
+:where(html:not([data-theme=dark])) .result-tag.win{color:#536e40}
+:where(html:not([data-theme=dark])) .result-tag.loss{color:#8d5a41}
+:where(html:not([data-theme=dark])) .footer{color:#5f6859}
+:where(html:not([data-theme=dark])) .empty{color:#606857}
+:where(html:not([data-theme=dark])) .tabs button{color:#606959}
+:where(html:not([data-theme=dark])) .order-num{color:#5b6a4f}
+:where(html:not([data-theme=dark])) .order-actions button{color:#5e6b51}
+:where(html:not([data-theme=dark])) .tag.neutral{color:#606a51}
+:where(html:not([data-theme=dark])) .tag.hot{color:#7e622b}
+:where(html:not([data-theme=dark])) .tag.cold{color:#4d6b77}
+:where(html:not([data-theme=dark])) .tag.injured{color:#99523e}
+:where(html:not([data-theme=dark])) .tag.tired{color:#7b6231}
+:where(html:not([data-theme=dark])) .ability-bar>div:first-child{color:#5e6952}
+:where(html:not([data-theme=dark])) .lineup-summary>p{color:#606957}
+:where(html:not([data-theme=dark])) .info-note{color:#606956}
+:where(html:not([data-theme=dark])) th{color:#616a53}
+:where(html:not([data-theme=dark])) td{color:#5c6a51}
+:where(html:not([data-theme=dark])) .player-name small{color:#616854}
+:where(html:not([data-theme=dark])) .position{color:#5f6a53}
+:where(html:not([data-theme=dark])) .rating{color:#5f6a51}
+:where(html:not([data-theme=dark])) .rating.good{color:#556d33}
+:where(html:not([data-theme=dark])) .rating.elite{color:#4a7027}
+:where(html:not([data-theme=dark])) .rating.low{color:#76624a}
+:where(html:not([data-theme=dark])) .you{color:#556d3a}
+:where(html:not([data-theme=dark])) .rank-top{color:#596c41}
+:where(html:not([data-theme=dark])) .office-card>p{color:#5e6a54}
+:where(html:not([data-theme=dark])) .save-detail>span{color:#5f6a52}
+:where(html:not([data-theme=dark])) .save-detail>strong{color:#586c47}
+:where(html:not([data-theme=dark])) .feature-list{color:#5d6a52}
+:where(html:not([data-theme=dark])) .event-history small{color:#606a52}
+:where(html:not([data-theme=dark])) .event-history p{color:#5d6b52}
+:where(html:not([data-theme=dark])) .box-link{color:#5c6b48}
+:where(html:not([data-theme=dark])) .small-pill{color:#5e6a4f}
+:where(html:not([data-theme=dark])) .search>span{color:#5b6b4e}
+:where(html:not([data-theme=dark])) .team-option small{color:#5f6a54}
+:where(html:not([data-theme=dark])) .picker-bottom p{color:#5e6951}
+:where(html:not([data-theme=dark])) .modal-close{color:#5d6952}
+:where(html:not([data-theme=dark])) .modal-text{color:#5d6b52}
+:where(html:not([data-theme=dark])) .help-steps b{color:#596c43}
+:where(html:not([data-theme=dark])) .help-steps p{color:#5e6a53}
+:where(html:not([data-theme=dark])) .event-symbol{color:#596c3f}
+:where(html:not([data-theme=dark])) .profile-header p{color:#5d6a53}
+:where(html:not([data-theme=dark])) .profile-abilities>div{color:#5e6a52}
+:where(html:not([data-theme=dark])) .profile-meta{color:#5e6b51}
+:where(html:not([data-theme=dark])) .mini-stats strong{color:#546d3f}
+:where(html:not([data-theme=dark])) .mini-stats span{color:#5a6b4b}
+:where(html:not([data-theme=dark])) .highlights span{color:#5e6b4b}
+:where(html:not([data-theme=dark])) .highlights p{color:#5b6b4c}
+:where(html:not([data-theme=dark])) .loading p,:where(html:not([data-theme=dark])) .load-error p{color:#5c6b4f}
+:where(html:not([data-theme=dark])) .mobile-nav button{color:#5e6a50}
+:where(html:not([data-theme=dark])) .energy-readout strong{color:#4e7037}
+:where(html:not([data-theme=dark])) .energy-readout.fatigued strong{color:#875e2b}
+:where(html:not([data-theme=dark])) .lineup-position label{color:#5d6953}
+:where(html:not([data-theme=dark])) .profile-eligibility{color:#586c48}
+:where(html:not([data-theme=dark])) .profile-eligibility small{color:#5f6a51}
+:where(html:not([data-theme=dark])) .finance-note{color:#5c6b4c}
+:where(html:not([data-theme=dark])) .ticket-control label,:where(html:not([data-theme=dark])) .cash-offer label{color:#5d6a4f}
+:where(html:not([data-theme=dark])) .finance-table td small{color:#5c6a4d}
+:where(html:not([data-theme=dark])) .finance-table .positive{color:#4b6f32}
+:where(html:not([data-theme=dark])) .finance-table .negative{color:#8b5c3d}
+:where(html:not([data-theme=dark])) .trade-form label{color:#5c6a4c}
+:where(html:not([data-theme=dark])) .trade-player-card small{color:#5e6b4e}
+:where(html:not([data-theme=dark])) .trade-player-stats span{color:#5f6a50}
+:where(html:not([data-theme=dark])) .trade-player-stats strong{color:#536d3e}
+:where(html:not([data-theme=dark])) .trade-assessment.acceptable{color:#596d44}
+:where(html:not([data-theme=dark])) .trade-assessment.rejected{color:#726447}
+:where(html:not([data-theme=dark])) .trade-log-row p{color:#5d6b4d}
+:where(html:not([data-theme=dark])) .event-trade-summary{color:#566c43}
+:where(html:not([data-theme=dark])) .event-decision>small{color:#8a5b3b}
+:where(html:not([data-theme=dark])) .trait-hothead,:where(html:not([data-theme=dark])) .trait-fragile{color:#ad441e}
+:where(html:not([data-theme=dark])) .trait-leader,:where(html:not([data-theme=dark])) .trait-clutch{color:#885f00}
+:where(html:not([data-theme=dark])) .trait-rookie{color:#1d68a9}
+:where(html:not([data-theme=dark])) .rarity-uncommon{color:#1d68a9}
+:where(html:not([data-theme=dark])) .rarity-legendary{color:#855f00}
+:where(html:not([data-theme=dark])) .lg-mlb{color:#1867b9}
+:where(html:not([data-theme=dark])) .lg-npb{color:#c32646}
+:where(html:not([data-theme=dark])) .lg-cpbl{color:#826200}
+:where(html:not([data-theme=dark])) .bid-chance.high{color:#3a7242}
+:where(html:not([data-theme=dark])) .bid-chance.mid{color:#855f00}
+:where(html:not([data-theme=dark])) .bid-chance.low{color:#a54a36}
+:where(html:not([data-theme=dark])) .form-error{color:#a54a36}
+:where(html:not([data-theme=dark])) .impact-row .up,:where(html:not([data-theme=dark])) .impact-delta.up{color:#33733f}
+:where(html:not([data-theme=dark])) .fan-post .push{color:#33733f}
+:where(html:not([data-theme=dark])) .outlook-sure,:where(html:not([data-theme=dark])) .outlook-likely{color:#33733f}
+:where(html:not([data-theme=dark])) b.outlook-sure,:where(html:not([data-theme=dark])) b.outlook-likely{color:#33733f}
+:where(html:not([data-theme=dark])) .lg-kbo{color:#31716a}
+:where(html:not([data-theme=dark])) .award-badge.gold{color:#835f11}
+:where(html:not([data-theme=dark])) :is(.league-table .clinch,.pdb-pay .expiring){color:#8a6412}
+html .team-badge,html[data-theme=dark] .team-badge,html .hero-team .team-badge,html[data-theme=dark] .hero-team .team-badge{color:var(--badge-ink,#f3ead3)}
+:where(html:not([data-theme=dark])) .theme-toggle{color:#526a42}
+/* v4.2.2 手機選秀板：每位候選人一張卡片，不必左右捲動 */
+@media(max-width:640px){
+.draft-board{min-width:0!important;width:100%}
+.draft-board thead{display:none}
+.draft-board tbody{display:block}
+.draft-board tr{display:grid;grid-template-columns:auto auto 1fr auto;gap:8px 14px;align-items:center;padding:12px 14px;border-bottom:1px solid var(--line)}
+.draft-board td{display:block;padding:0!important;border:0!important;text-align:left!important;background:none}
+.draft-board td:nth-child(1){grid-area:1/1/2/4}
+.draft-board td:nth-child(6){grid-area:1/4/2/5;justify-self:end}
+.draft-board td:nth-child(2){grid-area:2/1/3/2;font-weight:600}
+.draft-board td:nth-child(3){grid-area:2/2/3/3;white-space:nowrap}
+.draft-board td:nth-child(4){grid-area:2/3/3/5;white-space:nowrap}
+.draft-board td:nth-child(3)::before{content:'能力 ';color:var(--muted);font-size:11px}
+.draft-board td:nth-child(4)::before{content:'潛力 ';color:var(--muted);font-size:11px}
+.draft-board td:nth-child(5){grid-area:3/1/4/3}
+.draft-board td:nth-child(7){grid-area:3/3/4/5;justify-self:end}
+.draft-board td[colspan]{grid-column:1/-1}
+.draft-board td .player-name small{display:inline;margin-left:6px}
+}
+@media(max-width:640px){.draft-board tr{grid-template-columns:auto auto auto 1fr}.draft-board td:nth-child(4) small{display:inline;margin-left:4px}}
