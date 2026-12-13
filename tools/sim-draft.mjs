@@ -3,9 +3,9 @@
 // and of all players, plus retirements, draftees and AI releases.
 // Usage: node tools/sim-draft.mjs [seasons=15] [league=CPBL] [seed=7]
 import fs from 'node:fs';
-import * as W from '../dist/world.js?v=46';
-import * as O from '../dist/offseason.js?v=46';
-import {resolveEvent, teamOf, overall} from '../dist/engine.js?v=46';
+import * as W from '../dist/world.js?v=47';
+import * as O from '../dist/offseason.js?v=47';
+import {resolveEvent, teamOf, overall} from '../dist/engine.js?v=47';
 
 const [N = 15, league = 'CPBL', seed = 7] = process.argv.slice(2).map((v, i) => i === 1 ? v : Number(v));
 const raw = id => JSON.parse(fs.readFileSync(new URL(`../dist/data/roster_${id.toLowerCase()}.json`, import.meta.url), 'utf8'));

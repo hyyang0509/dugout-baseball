@@ -3,10 +3,10 @@
 // Usage: node tools/sim-records.mjs [seasons=15] [league=CPBL] [seed=7]
 import fs from 'node:fs';
 import zlib from 'node:zlib';
-import * as W from '../dist/world.js?v=46';
-import * as O from '../dist/offseason.js?v=46';
-import {resolveEvent} from '../dist/engine.js?v=46';
-import {hofMembers, hofCandidates} from '../dist/records.js?v=46';
+import * as W from '../dist/world.js?v=47';
+import * as O from '../dist/offseason.js?v=47';
+import {resolveEvent} from '../dist/engine.js?v=47';
+import {hofMembers, hofCandidates} from '../dist/records.js?v=47';
 
 const [N = 15, league = 'CPBL', seed = 7] = process.argv.slice(2).map((v, i) => i === 1 ? v : Number(v));
 const raw = id => JSON.parse(fs.readFileSync(new URL(`../dist/data/roster_${id.toLowerCase()}.json`, import.meta.url), 'utf8'));

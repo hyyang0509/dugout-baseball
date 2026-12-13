@@ -1,9 +1,10 @@
 // World offseason: expiring contracts, a cross-league free-agent market, foreign-player
 // quotas, then the usual aging/retirement/rookie rollover for every league.
-import {advanceSeason, idHash, contractAsk, releaseCheck, releasePlayer, salaryFor, overall, hasBat, hasPitch, teamOf, random, addNews, salaryOf, marketSalary, LEAGUE_PAY, teamStrategy, playerAge, positionsOf, worldRating, payroll, luxuryLine, luxuryTax, moneyScale, LUXURY_MARGIN} from './engine.js?v=46';
-import {hallOfFameVote, recordRetirements, compactRecords, syncHonors, recordsOf} from './records.js?v=46';
-import {LEAGUE_ORDER, LEAGUE_NAME, HOME_LEAGUE, isForeign, userSeason, worldDatas, finishWorld, ensureContracts, trimAI} from './world.js?v=46';
-import {openDraft, autoDraft, draftees as draftList, recordDraft, ROSTER_CAP, focusCost, isProspect} from './draft.js?v=46';
+import {advanceSeason, idHash, contractAsk, releaseCheck, releasePlayer, salaryFor, overall, hasBat, hasPitch, teamOf, random, addNews, salaryOf, marketSalary, LEAGUE_PAY, teamStrategy, playerAge, positionsOf, worldRating, payroll, luxuryLine, luxuryTax, moneyScale, LUXURY_MARGIN} from './engine.js?v=47';
+import {hallOfFameVote, recordRetirements, compactRecords, syncHonors, recordsOf} from './records.js?v=47';
+import {LEAGUE_ORDER, LEAGUE_NAME, HOME_LEAGUE, isForeign, userSeason, worldDatas, finishWorld, ensureContracts, trimAI} from './world.js?v=47';
+import {playAsiaSeries, playExhibitions, intlOf} from './intl.js?v=47';
+import {openDraft, autoDraft, draftees as draftList, recordDraft, ROSTER_CAP, focusCost, isProspect} from './draft.js?v=47';
 
 // How attractive a league is to a free agent, on top of the money.
 // v2.0: gaps narrowed so more players cross leagues.
@@ -100,6 +101,8 @@ export function startOffseason(previous, bases) {
   let datas = worldDatas(w, bases);
   finishWorld(w, datas);
   datas = worldDatas(w, bases);
+  // v4.3: the Asia Series (NPB, KBO, CPBL champions) once every league has finished. Game simulation.
+  playAsiaSeries(w, datas);
   const user = userSeason(w), year = w.year;
   // v4.1: the Hall of Fame vote opens every offseason (game simulation).
   hallOfFameVote(w, year, datas);
@@ -443,6 +446,13 @@ export function completeOffseason(previous, bases, opts = {}) {
     next.salaries = salaries[id];
     ensureContracts(next, {players: next.playerPool});
     taxReport[id] = fundClubs(s, next, {...bases[id], players: next.playerPool}, lines[id], id === w.userLeague ? {[w.teamId]: bonusPaid} : {}, costs);
+    // v4.3: the Asia Series champion's prize is the club's own money (added after the board's grant).
+    const prize = id === w.userLeague && w.teamId ? intlOf(w).asia.find(a => a.y === year && a.champion === w.teamId)?.prize : 0;
+    if (prize && next.finance?.[w.teamId]) {
+      const f = next.finance[w.teamId];
+      f.cash += prize; f.income = (f.income || 0) + prize;
+      f.ledger.unshift({day: 0, type: 'prize', label: `${year} 亞洲職棒大賽冠軍獎金`, income: prize, salary: 0, cost: 0, attendance: 0, net: prize});
+    }
     if (id !== w.userLeague) { next.aiOnly = true; trimAI(next); }
     leagues[id] = next;
   }
@@ -486,6 +496,8 @@ export function completeOffseason(previous, bases, opts = {}) {
   recordRetirements(out, year, retiredPlayers, [...departed, ...released, ...cut]);
   compactRecords(out, year);
   syncHonors(out);
+  // v4.3: pre-season exhibitions between leagues (game simulation; nothing counts).
+  playExhibitions(out, worldDatas(out, bases));
   return out;
 }
 

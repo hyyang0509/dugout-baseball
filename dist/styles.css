@@ -662,3 +662,21 @@ html .team-badge,html[data-theme=dark] .team-badge,html .hero-team .team-badge,h
 .draft-board td .player-name small{display:inline;margin-left:6px}
 }
 @media(max-width:640px){.draft-board tr{grid-template-columns:auto auto auto 1fr}.draft-board td:nth-child(4) small{display:inline;margin-left:4px}}
+/* v4.3 國際賽：交流賽與亞洲職棒大賽 */
+.intl-games{display:grid;gap:6px;padding:4px 20px 12px}
+.intl-game{border:1px solid var(--line);border-radius:8px;background:var(--paper)}
+.intl-game.own{border-color:var(--amber)}
+.intl-game summary{display:flex;align-items:center;gap:8px;padding:10px 12px;cursor:pointer;list-style:none;flex-wrap:wrap}
+.intl-game summary::-webkit-details-marker{display:none}
+.intl-game summary small{margin-left:auto;color:var(--muted)}
+.intl-game[open] summary{border-bottom:1px solid var(--line)}
+.intl-game .score-scroll{margin:10px 12px}
+.intl-score{font-family:var(--num);font-weight:700;font-size:18px;font-variant-numeric:tabular-nums}
+.intl-stage{font-size:11px;font-weight:700;letter-spacing:1px;color:var(--muted);min-width:44px}
+.intl-moments{padding:0 12px 10px;margin:0}
+.intl-mvp{padding:4px 20px 16px;margin:0}
+.intl-panel .panel-note{padding-top:4px}
+.intl-matrix td,.intl-matrix th{text-align:center}
+:where(html:not([data-theme=dark])) :is(.intl-stage,.intl-game summary small){color:#5f6859}
+@media(max-width:640px){.intl-games{padding-inline:12px}.intl-game summary{gap:6px;font-size:13px}.intl-score{font-size:16px}}
+@media(max-width:640px){.intl-game summary .team-badge{display:none}.intl-game summary small{width:100%;margin-left:0}}

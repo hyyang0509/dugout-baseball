@@ -29,11 +29,11 @@
 
 1. 舊網址存檔移轉，保留原進度並驗證內容。
 2. 帳號、雲端存檔、版本衝突保護與備份。玩家存檔不可提交 GitHub。
-3. 多聯盟統一球員 ID、資料格式、賽制與能力尺度，再做跨聯盟交流。
+3. 多聯盟統一球員 ID、資料格式與賽制。能力已是同一尺度（toWorldScale）；跨聯盟比賽見 v4.3。
 0. 選秀與新秀培育已上線（v4.2，見本文件「v4.2」）。可能的後續：日職第一輪重複指名抽籤、拒簽、旅外選秀（規格列為之後的選項）。
 4. 跨聯盟重複球員：韓職 2026 名單的 崔斯坦（Tristan Beck）、華森（Troy Watson）、福谷浩司，仍在較舊的美職、日職快照裡（README「韓職資料」）。已登記在 data_pipeline/cross_league_reviewed.json 的 duplicates。下次更新美職／日職名單時一併處理；直接從名單刪除會讓已有 playerPool 的存檔補不回 STATIC_KEYS（投打等），舊名單也要依 LEGACY_ROSTERS 保留。
 
-四聯盟（美職、日職、韓職、中職）都已在同一個世界運作；跨聯盟交流賽尚未實作。日職、中職能力已依成績換算（v2.x，enrich_asia_ratings.py），詳見 README。
+四聯盟（美職、日職、韓職、中職）都已在同一個世界運作；跨聯盟比賽只有 v4.3 的開季前交流賽與亞洲職棒大賽（見「v4.3」），不計入任何聯盟成績。日職、中職能力已依成績換算（v2.x，enrich_asia_ratings.py），詳見 README。
 
 初始名單為 2026/10/30 MLB 快照，非即時。新人均為虛構。v1.6 起投手統計含自責分（ERA）、勝敗、救援、中繼與救援失敗；舊存檔的既有失分視為自責分，勝敗等從升級當天（state.decisionStatsFrom）起計。投打統計含季後賽，團隊勝負只計例行賽。
 
@@ -236,3 +236,15 @@
 - tools/sim-draft.mjs（不在 npm test）：`node tools/sim-draft.mjs 15 CPBL 7`，每季印各聯盟人數（最少／平均／最多）、各隊前 26 人平均、全聯盟平均。結果見 CHANGELOG v4.2。tools/sim-records.mjs 改用 autoRelease。
 - tests/draft-v42.test.js（11 項）：日職使用者的一個完整球季。舊測試直接呼叫 completeOffseason 的地方改帶 {autoRelease:true}（日職、中職球隊加上選秀會超過上限）；tests/offseason.test.js 的存檔字串上限 3.0MB → 3.1MB（選秀紀錄約 +80KB）。
 - 資產版本號 v=44。
+
+## v4.3 國際賽：開季前交流賽與亞洲職棒大賽
+
+- dist/intl.js。所有跨聯盟比賽都在「沙盒」裡打：makeSandbox 複製兩隊（或三隊）球員，建一個臨時賽季（league 'INTL'，自己的 rng、condition、batting、pitching），用 engine.simulateGame（postseason:true）比賽，用完就丟。正式聯盟的戰績、成績、體力、傷病、手感、合約都不變（tests/intl-v43 比對前後狀態）。真實聯盟受傷的球員在沙盒裡也不上場。
+- 能力本來就是世界尺度（toWorldScale），沙盒不再換算。校準工具 tools/sim-interleague.mjs（不在 npm test），結果寫在 CHANGELOG。
+- 亞洲職棒大賽：startOffseason 在 finishWorld 之後呼叫 playAsiaSeries。日職、韓職、中職冠軍單循環（日韓、韓台、日台各一場，主辦國球隊是主場），前兩名一場冠軍戰（預賽第一是主場）。同勝敗依失分，再相同抽籤。主辦國 asiaHost(year) 依年份輪替。大賽期間體力延續，每天 +20。
+  - 使用者球隊參賽：rec.notices 加 {type:'asia'}（app.js asiaNotice）、輿情 +6／+2／0、s.gm.history 當年那筆寫入 asia（1 冠、2 亞、3 季），career.js 的 seasonRecord 帶出 asia，成就「亞洲之王」。冠軍獎金 asiaPrize（US$12M × LEAGUE_PAY）存在摘要的 prize，completeOffseason 在董事會補助之後加進新球季現金與收支（type 'prize'），不會被補助抵掉。
+  - intl.js 不可 import front.js：front.js 一載入就註冊 engine.HOOKS，會改變只載入 offseason.js 的測試與工具的行為。GM 生涯直接讀 s.gm.history。
+- 開季前交流賽：completeOffseason 最後呼叫 playExhibitions（新球季已建立）。使用者球隊對其他三個聯盟各抽一隊打一場，存在新球季 s.exhibition（首頁在第 0 天顯示卡片）；其他球隊三輪隨機配對（不同聯盟），只記聯盟對聯盟勝場 matrix。新聞標明遊戲模擬、不計戰績。
+- 紀錄存在 records.intl = {asia:[], exhibitions:[]}（intlOf 為舊存檔補上），各保留最近 40 年。每年只打一次（同年已有就略過）；休賽季中才升級的存檔，該年不辦亞洲大賽。
+- 紀錄室新增「國際賽」分頁：亞洲大賽（可選年份：名次、預賽戰績、每場逐局比分、MVP、歷屆冠軍）與交流賽（本隊每年三場、聯盟對戰表）。
+
