@@ -88,7 +88,7 @@ test('offseason: negotiated re-signings, controlled raises, offseason trades and
  const cash=s.finance[s.teamId].cash;O.releaseInOffseason(o,bases,cut.id);
  assert.equal(s.finance[s.teamId].cash,cash-check.owed);
  assert.ok(o.offseason.freeAgents.some(r=>r.id===cut.id));
- const n=O.completeOffseason(o,bases),ns=W.userSeason(n),nd=cpbl(n);
+ const n=O.completeOffseason(o,bases,{autoRelease:true}),ns=W.userSeason(n),nd=cpbl(n);
  const find=id=>nd.players.find(p=>p.id===id);
  assert.notEqual(find(low.id)&&teamOf(ns,find(low.id)),ns.teamId,'lowball offer refused');
  assert.ok(ns.news.some(x=>/拒絕續約/.test(x.title)));
@@ -111,6 +111,6 @@ test('offseason: a club-controlled (auto-renewing) player can be let go for free
  assert.equal(s.finance[s.teamId].cash,cash);
  assert.ok(!o.offseason.userControlled.some(x=>x.id===r.id));assert.ok(!o.offseason.resigned.CPBL.includes(r.id));
  assert.ok(o.offseason.freeAgents.some(x=>x.id===r.id));
- const n=O.completeOffseason(o,bases),ns=W.userSeason(n),p=cpbl(n).players.find(x=>x.id===r.id);
+ const n=O.completeOffseason(o,bases,{autoRelease:true}),ns=W.userSeason(n),p=cpbl(n).players.find(x=>x.id===r.id);
  assert.ok(!p||teamOf(ns,p)!==ns.teamId,'he left the club');
 });

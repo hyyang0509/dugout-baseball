@@ -1,12 +1,12 @@
 // GM job market (v3.7): GM contracts, offers by reputation, moving to another club or league,
 // and waiting out a season without a club. Offers are seeded by world, year and situation,
 // so reloading never rerolls them. The market lives on the user season (s.gmMarket).
-import {LEAGUE_ORDER, LEAGUE_NAME, userSeason, worldDatas, trimAI, finishWorld} from './world.js?v=43';
-import {addNews, idHash} from './engine.js?v=43';
-import {teamReport} from './gm.js?v=43';
-import {gmOf, takeJob, difficultyInfo, jobLost} from './front.js?v=43';
-import {careerOf, reputationOf, salaryForBudget, worldIdOf} from './career.js?v=43';
-import {startOffseason, completeOffseason} from './offseason.js?v=43';
+import {LEAGUE_ORDER, LEAGUE_NAME, userSeason, worldDatas, trimAI, finishWorld} from './world.js?v=44';
+import {addNews, idHash} from './engine.js?v=44';
+import {teamReport} from './gm.js?v=44';
+import {gmOf, takeJob, difficultyInfo, jobLost} from './front.js?v=44';
+import {careerOf, reputationOf, salaryForBudget, worldIdOf} from './career.js?v=44';
+import {startOffseason, completeOffseason} from './offseason.js?v=44';
 
 export const LEAGUE_LEVEL = {CPBL: 0, KBO: 1, NPB: 2, MLB: 3};
 /** Share of the remaining GM salary the new club pays the old one when hiring a GM under contract. */
@@ -178,7 +178,7 @@ export function startWaiting(w) {
 }
 /** Waiting a full year: the off-season runs with default choices and the club stays AI-run. */
 export function startIdleSeason(w, bases) {
-  const nw = completeOffseason(startOffseason(w, bases), bases), s = userSeason(nw);
+  const nw = completeOffseason(startOffseason(w, bases), bases, {autoRelease: true}), s = userSeason(nw);
   s.aiOnly = true; s.manualLineup = false; s.event = null; s.gmMarket = null;
   delete nw.gm.waited;
   return nw;

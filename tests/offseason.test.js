@@ -44,7 +44,7 @@ test('a full offseason: market opens, bids resolve, players cross leagues, new y
   const ok = O.setBid(o, datas, target.id, {bonus: 2000000, years: 2});
   assert.ok(ok.ok, ok.reason);
   const cashBefore = o.leagues.CPBL.finance['cpbl:ACN'].cash;
-  const n = O.completeOffseason(o, bases);
+  const n = O.completeOffseason(o, bases, {autoRelease: true});
   assert.equal(n.year, w.year + 1);
   assert.ok(!n.offseason);
   const market = W.userSeason(n).offseason.market;
@@ -74,5 +74,6 @@ test('a full offseason: market opens, bids resolve, players cross leagues, new y
   assert.ok(W.LEAGUE_ORDER.every(id => n.leagues[id].day >= 4));
   const back = W.restoreWorld(JSON.parse(JSON.stringify(n)), bases);
   assert.equal(back.year, n.year);
-  assert.ok(JSON.stringify(n).length < 3_000_000);
+  // v4.2 adds the draft history (records.draft and the draftees' record rows): about +80 KB raw.
+  assert.ok(JSON.stringify(n).length < 3_100_000);
 });

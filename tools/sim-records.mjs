@@ -3,10 +3,10 @@
 // Usage: node tools/sim-records.mjs [seasons=15] [league=CPBL] [seed=7]
 import fs from 'node:fs';
 import zlib from 'node:zlib';
-import * as W from '../dist/world.js?v=43';
-import * as O from '../dist/offseason.js?v=43';
-import {resolveEvent} from '../dist/engine.js?v=43';
-import {hofMembers, hofCandidates} from '../dist/records.js?v=43';
+import * as W from '../dist/world.js?v=44';
+import * as O from '../dist/offseason.js?v=44';
+import {resolveEvent} from '../dist/engine.js?v=44';
+import {hofMembers, hofCandidates} from '../dist/records.js?v=44';
 
 const [N = 15, league = 'CPBL', seed = 7] = process.argv.slice(2).map((v, i) => i === 1 ? v : Number(v));
 const raw = id => JSON.parse(fs.readFileSync(new URL(`../dist/data/roster_${id.toLowerCase()}.json`, import.meta.url), 'utf8'));
@@ -22,7 +22,7 @@ for (let y = 0; y < N; y++) {
   w = O.startOffseason(w, bases);
   const rec = w.records, hof = W.LEAGUE_ORDER.map(lg => `${lg} ${hofMembers(rec, lg).filter(m => m.year === year).map(m => `${m.name}(${m.votes}%)`).join(',') || '-'}`).join(' | ');
   const top = W.LEAGUE_ORDER.map(lg => `${lg}:${hofCandidates(rec, lg, year).slice(0, 3).map(c => c.score).join('/') || '-'}`).join(' ');
-  w = O.completeOffseason(w, bases);
+  w = O.completeOffseason(w, bases, {autoRelease: true});
   const text = W.packWorld(w, bases);
   const sizes = W.LEAGUE_ORDER.map(lg => { const ids = new Set(w.leagues[lg].playerPool.map(p => p.id)); return w.leagues[lg].playerPool.length; });
   if (y === N - 1 && process.env.SIM_OUT) fs.writeFileSync(process.env.SIM_OUT, JSON.stringify(w.records));

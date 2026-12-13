@@ -1,7 +1,7 @@
 // DUGOUT simulation v4. Seeded randomness, browser-independent engine.
-import {STORIES,STORY_BY_ID,RARITY_WEIGHT,RARITY_LABEL,traitsOf,TRAIT_LABELS,TRAIT_HINTS} from './stories.js?v=43';
+import {STORIES,STORY_BY_ID,RARITY_WEIGHT,RARITY_LABEL,traitsOf,TRAIT_LABELS,TRAIT_HINTS} from './stories.js?v=44';
 export {STORIES,RARITY_LABEL,TRAIT_LABELS,TRAIT_HINTS};
-import {formatFor,startPlayoffs,advancePlayoffs,seriesDone,seriesGame,migratePlayoffs,playoffPicture,teamAlive} from './postseason.js?v=43';
+import {formatFor,startPlayoffs,advancePlayoffs,seriesDone,seriesGame,migratePlayoffs,playoffPicture,teamAlive} from './postseason.js?v=44';
 export const VERSION=5;
 export const SEASON_GAMES=81;
 // v2.7: more stories, shown less often (was .40).
@@ -357,7 +357,7 @@ const halvesOrder=s=>usesHalves(s)&&s.halves?{first:halfStandings(s,'first').map
 /** Who is in if the postseason started today: {seeds, notes, groups}. Second half champion is unknown before the half starts. */
 export function currentPicture(s){if(s.playoffs)return {seeds:s.playoffs.seeds,notes:s.playoffs.notes||{},groups:s.playoffs.groups};const h=halvesOrder(s);return playoffPicture(postseasonFormat(s),standings(s).map(([id])=>id),h&&{first:h.first,second:h.second||h.first});}
 export {seriesGame,seriesDone};
-function recover(s,data){for(const p of data.players){const c=s.condition[p.id];c.energy=clamp(c.energy+(hasPitch(p)?18:c.lastPlayed===s.day-1?5:16),0,100);if(c.injury)c.injury--;if(c.formDays>0){c.formDays--;if(!c.formDays)c.form=0;}}}
+function recover(s,data){const focus=s.focusPlayers?.length?new Set(s.focusPlayers):null;for(const p of data.players){const c=s.condition[p.id];c.energy=clamp(c.energy+(hasPitch(p)?18:c.lastPlayed===s.day-1?5:16)*(focus?.has(p.id)?.95:1),0,100);if(c.injury)c.injury--;if(c.formDays>0){c.formDays--;if(!c.formDays)c.form=0;}}}
 export function findTradeProposal(s,data,fromTeam,opponent){
  if(s.phase!=='regular'||s.day>=tradeDeadline(s))return null;
  const userLocked=fromTeam===s.teamId?userLocks(s,data):[];
@@ -937,6 +937,8 @@ function applyClubhouseChoice(s,data,e,index){
  if(o.income){const f=s.finance[teamId];f.cash+=o.income;f.income+=o.income;f.ledger.unshift({day:s.day,type:'story',label:e.choices[index],income:o.income,salary:0,cost:0,attendance:0,net:o.income});f.ledger=f.ledger.slice(0,90);}
  if(o.follow&&teamId===s.teamId)s.storyQueue=[...(s.storyQueue||[]),{id:o.follow.id,day:s.day+o.follow.in,cast:e.cast||{}}];
  if(o.flag)s.storyFlags={...(s.storyFlags||{}),[o.flag]:s.day};
+ // v4.2: a rookie who broke through gets a guaranteed +1 at the next rollover.
+ if(e.story==='rookie_breakthrough'&&teamId===s.teamId&&e.cast?.q)s.breakthrough=[...new Set([...(s.breakthrough||[]),e.cast.q])];
 }
 
 // ---- Story deck: context-weighted, rarity-tiered events with follow-up chains.
@@ -990,7 +992,7 @@ const ROOKIE_NAMES={
  CPBL:[['林','陳','吳','張','黃','李','王','劉','楊','周','許','郭','蔡','鄭','謝','江'],['宇','柏','承','子','昱','宥','俊','奕','澤','冠','哲','以','景','恩','睿','曜'],['安','翔','恩','辰','廷','豪','宇','軒','凱','宏','霖','佑','睿','衡','翰','傑']],
  MLB:[['Jake','Tyler','Mason','Ethan','Logan','Ryan','Caleb','Owen','Luis','Carlos','Diego','José','Brandon','Austin','Cole','Hunter','Wyatt','Brody','Declan','Rafael'],['Miller','Johnson','Davis','Garcia','Rodriguez','Martinez','Wilson','Anderson','Thomas','Moore','Hernandez','Lopez','Clark','Lewis','Walker','Young','Hollis','Pruitt','Valdez','Kessler']],
 };
-function rookieName(s,league,taken){
+export function rookieName(s,league,taken){
  const parts=ROOKIE_NAMES[league]||ROOKIE_NAMES.CPBL,pick=xs=>xs[Math.floor(random(s)*xs.length)];
  let name='';
  for(let i=0;i<12;i++){name=parts.map(pick).join(league==='MLB'?' ':'');if(!taken?.has(name))break;}
@@ -1006,33 +1008,62 @@ function rookie(s,template,teamId,year,serial,taken,retired=null){
  return {id,name:`${name}（虛構新人）`,team_id:teamId,...(league?{league,origin:{NPB:'JPN',KBO:'KOR',CPBL:'TWN'}[league]||'INTL'}:{}),position:hasBat(template)?primaryPosition(template):template.position,positions:[...positionsOf(template)],role:template.role,ratings,birth_date:`${year-age}-07-01`,bats:template.bats||'R',throws:template.throws||'R',jersey_number:rookieNumber(s,retired?.[teamId]),status:'Active',simulated:true,rookieYear:year,developmentPotential:league?worldRating(league,'contact',56+Math.floor(random(s)*20)):56+Math.floor(random(s)*20)};
 }
 // Retired numbers (v4.1) are never handed to a new player; with none retired this draws exactly as before.
-function rookieNumber(s,avoid){let no=String(10+Math.floor(random(s)*80));for(let i=0;avoid?.length&&avoid.includes(no)&&i<12;i++)no=String(10+Math.floor(random(s)*80));if(avoid?.includes(no))for(let n=10;n<100;n++)if(!avoid.includes(String(n))){no=String(n);break;}return no;}
+export function rookieNumber(s,avoid){let no=String(10+Math.floor(random(s)*80));for(let i=0;avoid?.length&&avoid.includes(no)&&i<12;i++)no=String(10+Math.floor(random(s)*80));if(avoid?.includes(no))for(let n=10;n<100;n++)if(!avoid.includes(String(n))){no=String(n);break;}return no;}
+// v4.2 growth: bloom moves the peak growth years; old players without bloom grow as "normal".
+function developmentGrowth(p,age){
+ const bloom=p.bloom||'normal';
+ const shift=bloom==='early'?(age>=19&&age<=22?1:age>=23?-1:0):bloom==='late'?(age<=21?-1:age>=23&&age<=26?1:0):0;
+ return {young:age<=25||(bloom==='late'&&age<=26),shift};
+}
+/** Extra +1s for players 25 and under: playing time, focus training, a story breakthrough. Never above the potential. */
+function growthBonus(old,grow,p,age,deltas,{focus,boost}){
+ const cap=p.developmentPotential,grind=traitsOf(p,age).includes('grinder')?.1:0;
+ const bump=n=>{for(let i=0;i<n;i++){const ks=Object.keys(p.ratings).filter(k=>p.ratings[k]<cap&&p.ratings[k]<80);if(!ks.length)return;const k=ks[Math.floor(random(grow)*ks.length)];p.ratings[k]++;deltas[k]=(deltas[k]||0)+1;}};
+ const b=old.batting?.[p.id],pt=old.pitching?.[p.id];
+ if(((b?.pa||0)>=200||(pt?.outs||0)>=150)&&random(grow)<.7+grind)bump(1);
+ if(focus&&random(grow)<.6+grind)bump(1+Math.floor(random(grow)*2));
+ if(boost)bump(1);
+}
 export function advanceSeason(previous,base,opts={}){
  if(previous.phase!=='finished'||!previous.champion)throw new Error('請先完成本季冠軍賽，再進入下一季。');
  // Work on a clone: failures must leave the completed season intact.
  const old=structuredClone(previous),data=seasonData(base,old),year=(old.year||2026)+1;
- const changes=[],retirees=[],newcomers=[],players=[];let serial=0;
+ const changes=[],retirees=[],newcomers=[];let players=[],serial=0;
  const taken=new Set([...base.players,...data.players].map(p=>p.name.replace(/（.*）$/,'')));
  const clubName=id=>base.teams.find(t=>t.id===id).zh;
+ // v4.2 draft mode: drafted players replace the retiree rookies and the two yearly rookies per club.
+ const drafting=Array.isArray(opts.draftees);
+ // Growth bonuses draw from their own seeded stream so the season stream stays as before.
+ const grow={rng:idHash(`${old.year||2026}|${old.league||''}|${old.teamId||''}`,'grow')||1};
+ const focus=new Set(old.focusPlayers||[]),boost=new Set(old.breakthrough||[]),turns=[];
  for(const original of data.players){
   const p=structuredClone(original),teamId=teamOf(old,p),age=year-Number(p.birth_date?.slice(0,4)||1998);p.team_id=teamId;
   // Lock generic IF/OF listings to the spot chosen from this season's ratings, so aging never reshuffles positions.
   if(hasBat(p)&&!DEF_SPOTS.includes(p.position)&&p.position!=='DH'){p.position=primaryPosition(original);p.positions=[...positionsOf(original)];}
   const retireChance=age>=45?1:age>=37?Math.min(.85,.10+(age-37)*.09):0;
   if(retireChance&&random(old)<retireChance){
-   retirees.push({id:p.id,name:p.name,teamId,age,no:p.jersey_number||null});const next=rookie(old,p,teamId,year,++serial,taken,opts.retiredNumbers);players.push(next);newcomers.push({id:next.id,name:next.name,teamId,age:year-Number(next.birth_date.slice(0,4)),position:positionsOf(next).join('/')});continue;
+   retirees.push({id:p.id,name:p.name,teamId,age,no:p.jersey_number||null});if(drafting)continue;
+   const next=rookie(old,p,teamId,year,++serial,taken,opts.retiredNumbers);players.push(next);newcomers.push({id:next.id,name:next.name,teamId,age:year-Number(next.birth_date.slice(0,4)),position:positionsOf(next).join('/')});continue;
   }
   const before=overall(p),deltas={};p.developmentPotential??=clamp(Math.round(before)+4+Math.floor(random(old)*9),45,80);
+  const growth=developmentGrowth(p,age);
   for(const [key,value] of Object.entries(p.ratings)){
    let delta;if(age<=25)delta=Math.floor(random(old)*4);else if(age<=30)delta=Math.floor(random(old)*3)-1;else if(age<=34)delta=-Math.floor(random(old)*3);else delta=-1-Math.floor(random(old)*4);
-   if(age<=25&&value>=p.developmentPotential)delta=Math.min(0,delta);
+   if(growth.young){delta=Math.max(age<=25?0:-1,delta+growth.shift);if(value>=p.developmentPotential)delta=Math.min(0,delta);else delta=Math.min(delta,p.developmentPotential-value);}
    if(key==='speed'&&age>=31)delta=Math.min(delta,-1);
    const next=clamp(value+delta,20,80);p.ratings[key]=next;deltas[key]=next-value;
   }
+  if(age<=25)growthBonus(old,grow,p,age,deltas,{focus:focus.has(p.id),boost:boost.has(p.id)});
+  if(age>=21&&age<=23){const u=random(grow);if(u<.13){const d=3+Math.floor(random(grow)*4),up=u<.08;p.developmentPotential=clamp(p.developmentPotential+(up?d:-d),40,80);if(teamId===old.teamId)turns.push({name:p.name,up});}}
   players.push(p);changes.push({id:p.id,name:p.name,teamId,age,before:Math.round(before),after:Math.round(overall(p)),deltas});
  }
+ if(drafting){
+  for(const x of opts.draftees){const p=structuredClone(x);players.push(p);newcomers.push({id:p.id,name:p.name,teamId:p.team_id,age:year-Number(p.birth_date.slice(0,4)),position:positionsOf(p).join('/'),drafted:true});}
+  // Retirements can open holes: the offseason fills them and trims oversized AI clubs.
+  if(opts.settle)players=opts.settle(players,year)||players;
+ }
  // Keep every club supplied with young talent without unbounded roster growth.
- for(const t of base.teams){
+ else for(const t of base.teams){
   const pool=players.filter(p=>p.team_id===t.id),source=data.players.filter(p=>teamOf(old,p)===t.id);
   for(let i=0;i<2&&pool.length<42;i++){
    const candidates=source.filter(i===0?hasBat:hasPitch),template=candidates[Math.floor(random(old)*candidates.length)];
@@ -1041,7 +1072,7 @@ export function advanceSeason(previous,base,opts={}){
   }
  }
  const nextData={...base,players},next=makeSeason(nextData,old.teamId,old.rng);
- next.year=year;next.playerPool=players;next.createdAt=previous.createdAt;if(old.assistant)next.assistant={...old.assistant,hiredDay:0};for(const k of ['gm','board','fans','manager','userUntouchables'])if(old[k])next[k]=old[k];
+ next.year=year;next.playerPool=players;next.createdAt=previous.createdAt;if(old.assistant)next.assistant={...old.assistant,hiredDay:0};for(const k of ['gm','board','fans','manager','userUntouchables','focusPlayers'])if(old[k])next[k]=old[k];
  const ranked=standings(old),rank=ranked.findIndex(([id])=>id===old.teamId)+1;
  const leaders=Object.entries(old.batting).filter(([id])=>data.players.some(p=>p.id===id)).sort((a,b)=>b[1].hr-a[1].hr).slice(0,5).map(([id,stats])=>({id,name:data.players.find(p=>p.id===id).name,hr:stats.hr,avg:stats.ab?Number((stats.h/stats.ab).toFixed(3)):0}));
  if(old.teamId)next.career=[...(old.career||[]),{year:old.year||2026,champion:old.champion,teamId:old.teamId,rank,record:{w:old.teams[old.teamId].w,l:old.teams[old.teamId].l},games:seasonGames(old),standings:ranked.map(([id,t])=>({id,w:t.w,l:t.l,rs:t.rs,ra:t.ra})),leaders,endingCash:old.finance[old.teamId].cash}];
@@ -1050,6 +1081,7 @@ export function advanceSeason(previous,base,opts={}){
   f.openingCash=previousCash;f.cash=previousCash+grant;f.income=grant;f.ticketPrice=old.finance[t.id].ticketPrice;f.ledger=[{day:0,type:'funding',label:`${year} 球季董事會補助`,income:grant,salary:0,cost:0,attendance:0,net:grant}];
  }
  next.offseason={from:old.year||2026,to:year,changes,retirees,newcomers};
+ for(const t of turns)addNews(next,{category:'team',teamIds:[old.teamId],title:t.up?`${t.name} 開竅了`:`${t.name} 陷入撞牆期`,text:t.up?`教練團認為 ${t.name} 這個冬天突然找到感覺，未來發展上限提高（遊戲模擬）。`:`${t.name} 練習成果停滯，教練團下修了他的未來發展上限（遊戲模擬）。`});
  addNews(next,{category:'milestone',teamIds:[next.teamId],title:`${year} 新球季開幕`,text:`${clubName(old.champion)} 以衛冕冠軍身分迎接新球季。全聯盟 ${retirees.length} 人模擬退役、${newcomers.length} 位虛構新人加入。球員年齡與能力已更新；前季交易後的所屬延續。`});
  for(const t of base.teams){const retired=retirees.filter(p=>p.teamId===t.id),fresh=newcomers.filter(p=>p.teamId===t.id);if(retired.length||fresh.length)addNews(next,{category:'milestone',teamIds:[t.id],title:`${clubName(t.id)} 休賽季名單異動`,text:`${retired.length?'模擬退役：'+retired.map(p=>p.name+'（'+p.age+'歲）').join('、')+'。':''}新人報到：${fresh.map(p=>p.name+' · '+p.position).join('、')}。`});}
  return next;

@@ -28,7 +28,7 @@
 1. 舊網址存檔移轉，保留原進度並驗證內容。
 2. 帳號、雲端存檔、版本衝突保護與備份。玩家存檔不可提交 GitHub。
 3. 多聯盟統一球員 ID、資料格式、賽制與能力尺度，再做跨聯盟交流。
-0. v4.2 選秀與新秀培育（規格第二部分；v4.1 紀錄室已上線，見本文件「v4.1」）。
+0. 選秀與新秀培育已上線（v4.2，見本文件「v4.2」）。可能的後續：日職第一輪重複指名抽籤、拒簽、旅外選秀（規格列為之後的選項）。
 4. 跨聯盟重複球員：韓職 2026 名單的 崔斯坦（Tristan Beck）、華森（Troy Watson）、福谷浩司，仍在較舊的美職、日職快照裡（README「韓職資料」）。已登記在 data_pipeline/cross_league_reviewed.json 的 duplicates。下次更新美職／日職名單時一併處理；直接從名單刪除會讓已有 playerPool 的存檔補不回 STATIC_KEYS（投打等），舊名單也要依 LEGACY_ROSTERS 保留。
 
 四聯盟（美職、日職、韓職、中職）都已在同一個世界運作；跨聯盟交流賽尚未實作。日職、中職能力已依成績換算（v2.x，enrich_asia_ratings.py），詳見 README。
@@ -217,7 +217,20 @@
 - tests/records-v41.test.js：模擬一個完整例行賽（NPB 使用者），另以合成資料測新人王、排行榜、名人堂；存檔大小以 10 年的合成紀錄＋一季真實世界檢查 < 1.5MB（gzip）。
 - 資產版本號 v=43。
 
-### v4.2 之後
+### v4.1 之後
 
-- 規格（選秀與新秀培育）見擁有者提供的「年度獎項、紀錄室、選秀與新秀培育 規格」第二部分；records.players[pid].draft 欄位已預留，homegrown 判斷已會看 draft.tm。
 - 中職名人堂入選仍偏少（15 季約 0–1 人）；如果玩家覺得太少，可再降低 HOF_SCALE.CPBL。
+
+## v4.2 選秀與新秀培育
+
+- dist/draft.js（選秀規則、報告、指名、新秀排名、重點培育）與 dist/draftnotes.js（球探評語，依能力最強／最弱的項目挑句子）。數字常數都在 draft.js 開頭：DRAFT_ROUNDS（美職 3、日職 4、韓職 4、中職 6）、CLASS_FACTOR 1.6、DRAFT_SOURCE、DRAFT_BONUS、ROSTER_CAP（42／70／70／90）、FREE_REPORTS 6、ASSISTANT_REPORTS 2、MAX_REPORTS 20、WISHLIST_MAX 10、FOCUS_MAX 3、FOCUS_COST。
+- 狀態：startOffseason 在建好 w.offseason 後記 rosterStart（使用者球隊人數）並呼叫 openDraft → w.offseason.draft＝{version, year（下一季年份）, rng, leagues:{lg:{rounds, order, pool, picks, log, counts}}, scouted, reports, paid, wishlist, userLeague, userTeam, newsDone}。選秀用自己的 rng（random(d)），不動各聯盟季賽的亂數序列。pool 是完整的虛構球員物件，另帶隱藏的 draftPot（聯盟尺度真實潛力）與 draftSource；加入球隊時（draftees()）拿掉這兩個欄位，留 bloom 與 draftYear。其他聯盟在 openDraft 時就選完；使用者聯盟 runAI 選到輪到使用者為止，選完時發一則新聞（lines 列第 1 輪與本隊指名）。
+- 報告：prospectReport(d, p)。誤差以 idHash(id,'draftpot'／'draftovr') 固定；5% 的人誤差 ±12–16；派球探後潛力 ±3（縮放並截斷）。評等以聯盟尺度報告值判斷（A ≥72、B ≥64、C ≥57），畫面區間用 worldRating 換成世界尺度後再 g100。電腦球隊的誤差 idHash(pid,'draftai|'+teamId) ±5；助理（assistantChoice）用使用者看到的報告，加上依 skill 的小誤差，style 決定重潛力或重即戰力。
+- 完成：completeOffseason(prev, bases, opts) 先 autoDraft（願望清單 → 助理）補完使用者的順位。draftees(w, retiredNumbers) 依順位產生球員、背號避開退休背號、簽約金 draftBonus、年薪 minSalary、合約 1 年。使用者球隊在自由市場與缺守位補人後，人數＋本隊指名 > rosterLimit（max(ROSTER_CAP, rosterStart)）就丟出錯誤；opts.autoRelease（advanceWorld、jobs.startIdleSeason、部分舊測試用）改為依序放掉能力最低、30 歲以上合約到期者（保留本休賽季續約與簽下的人）。簽約金與重點培育費經 fundClubs 的 costs 參數在新球季扣款並寫收支（type 'draft'／'focus'，在豪華稅之後、補助之前列出）；不放進 carry，所以董事會不補。
+- advanceSeason(s, base, {draftees, settle, retiredNumbers})：有 draftees 時不再呼叫 rookie()（退役補人與每隊 2 人都關掉），老化後加入 draftees，再呼叫 settle（offseason.js settleRosters：退休後缺守位用 depthPlayer 補，電腦球隊超過 ROSTER_CAP 時放掉能力最低、30 歲以上、合約 ≤1 年的人，不會造成缺守位）。沒有 draftees 時行為同 v4.1（舊存檔休賽季中升級，o.draft 不存在，nextUser.offseason.legacyDraft＝true）。
+- 成長（advanceSeason，25 歲以下）：developmentGrowth 依 bloom 調基本成長（early 19–22 +1、23 起 −1；late ≤21 −1、23–26 +1），成長截在 developmentPotential。growthBonus 用另一條種子亂數（idHash(年|聯盟|球隊,'grow')）：上季 PA ≥200 或 outs ≥150 有 70% +1、重點培育 60% +1～2、grinder +10%、s.breakthrough 保證 +1。21–23 歲 8% 潛力 +3～6、5% −3～6，本隊發新聞。s.breakthrough 由 engine.js applyClubhouseChoice 在 rookie_breakthrough 劇情處理後寫入。s.focusPlayers 隨 advanceSeason 帶到下一季，completeOffseason 之後只留仍是新秀、仍在本隊的人；recover() 對 focusPlayers 的體力恢復 ×0.95。stories.js traitsOf：有 draftYear 的球員 24 歲以下也算 rookie。
+- 紀錄：recordDraft 寫 records.draft[lg][year]＝[{round, pick, teamId, pid, name, report:{grade, pot, ovr}, user?}]，以及 records.players[pid]（還沒出賽也建，seasons 為空）.draft＝{y, lg, round, pick, tm, user?}。draftLine 給球員卡。closeRegularSeason 在 s.clubAwards 的 MVP 標 drafted（本 GM 選進），並算 s.draftHits（本 GM 第 3 輪後選進、生涯 WAR ≥15 的人）；front.js careerFacts 帶進 GM 紀錄，career.js 成就 draftedMvp、sharpEye。新人王照 v4.1：rookieYear＝選秀年份（＝第一個球季）。
+- 畫面（app.js）：休賽季頁分頁 offTab（合約與市場／選秀），draftPanel、rosterBanner、offseasonReady；roster-limit 視窗（助理建議：到期者不續約，其他 releaseInOffseason）與 draft-confirm 視窗。紀錄室加「歷屆選秀」（draftHistoryPanel）與「新秀排名」（prospectsPanel，只看使用者聯盟，潛力用 potential(p,s)）。球員卡：draftLineHTML、focusButton。
+- tools/sim-draft.mjs（不在 npm test）：`node tools/sim-draft.mjs 15 CPBL 7`，每季印各聯盟人數（最少／平均／最多）、各隊前 26 人平均、全聯盟平均。結果見 CHANGELOG v4.2。tools/sim-records.mjs 改用 autoRelease。
+- tests/draft-v42.test.js（11 項）：日職使用者的一個完整球季。舊測試直接呼叫 completeOffseason 的地方改帶 {autoRelease:true}（日職、中職球隊加上選秀會超過上限）；tests/offseason.test.js 的存檔字串上限 3.0MB → 3.1MB（選秀紀錄約 +80KB）。
+- 資產版本號 v=44。

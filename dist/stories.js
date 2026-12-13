@@ -26,7 +26,7 @@ function hashBytes(text){
 export function traitsOf(p,age){
  const b=hashBytes(String(p.id)),list=[PERSONALITY[b[0]%PERSONALITY.length]];
  if(b[1]%100<45){const second=PERSONALITY[b[2]%PERSONALITY.length];if(second!==list[0])list.push(second);}
- if(age!=null&&age<=23)list.push('rookie');
+ if(age!=null&&(age<=23||p.draftYear!=null&&age<=24))list.push('rookie'); // v4.2: every draftee starts as a rookie
  if(age!=null&&age>=33){list.push('veteran');if(b[3]%100<55)list.push('mentor');}
  return list;
 }

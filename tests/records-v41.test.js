@@ -2,11 +2,11 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import zlib from 'node:zlib';
-import * as W from '../dist/world.js?v=43';
-import * as O from '../dist/offseason.js?v=43';
-import * as R from '../dist/records.js?v=43';
-import {resolveEvent, advanceSeason, contractAsk, makeSeason} from '../dist/engine.js?v=43';
-import {achievements} from '../dist/career.js?v=43';
+import * as W from '../dist/world.js?v=44';
+import * as O from '../dist/offseason.js?v=44';
+import * as R from '../dist/records.js?v=44';
+import {resolveEvent, advanceSeason, contractAsk, makeSeason} from '../dist/engine.js?v=44';
+import {achievements} from '../dist/career.js?v=44';
 
 const raw = id => JSON.parse(fs.readFileSync(new URL(`../dist/data/roster_${id.toLowerCase()}.json`, import.meta.url), 'utf8'));
 const bases = Object.fromEntries(W.LEAGUE_ORDER.map(id => [id, W.toWorldScale(id, raw(id))]));
@@ -224,7 +224,7 @@ test('offseason: Hall of Fame vote, retirements recorded, and ten seasons of rec
   W.finishWorld(w, W.worldDatas(w, bases));
   const off = O.startOffseason(w, bases);
   assert.ok(off.records.hofYears.includes(w.year));
-  const next = O.completeOffseason(off, bases);
+  const next = O.completeOffseason(off, bases, {autoRelease: true});
   const retired = Object.values(next.records.players).filter(p => p.retired === w.year);
   assert.ok(retired.length > 0, 'retirements recorded');
   assert.ok(next.records.awards.NPB[w.year]);
