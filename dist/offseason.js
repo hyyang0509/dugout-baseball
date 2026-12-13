@@ -1,7 +1,8 @@
 // World offseason: expiring contracts, a cross-league free-agent market, foreign-player
 // quotas, then the usual aging/retirement/rookie rollover for every league.
-import {advanceSeason, contractAsk, releaseCheck, releasePlayer, salaryFor, overall, hasBat, hasPitch, teamOf, random, addNews, salaryOf, marketSalary, LEAGUE_PAY, teamStrategy, playerAge, positionsOf, worldRating, payroll, luxuryLine, luxuryTax, moneyScale, LUXURY_MARGIN} from './engine.js?v=42';
-import {LEAGUE_ORDER, LEAGUE_NAME, HOME_LEAGUE, isForeign, userSeason, worldDatas, finishWorld, ensureContracts, trimAI} from './world.js?v=42';
+import {advanceSeason, contractAsk, releaseCheck, releasePlayer, salaryFor, overall, hasBat, hasPitch, teamOf, random, addNews, salaryOf, marketSalary, LEAGUE_PAY, teamStrategy, playerAge, positionsOf, worldRating, payroll, luxuryLine, luxuryTax, moneyScale, LUXURY_MARGIN} from './engine.js?v=43';
+import {hallOfFameVote, recordRetirements, compactRecords, syncHonors, recordsOf} from './records.js?v=43';
+import {LEAGUE_ORDER, LEAGUE_NAME, HOME_LEAGUE, isForeign, userSeason, worldDatas, finishWorld, ensureContracts, trimAI} from './world.js?v=43';
 
 // How attractive a league is to a free agent, on top of the money.
 // v2.0: gaps narrowed so more players cross leagues.
@@ -99,6 +100,8 @@ export function startOffseason(previous, bases) {
   finishWorld(w, datas);
   datas = worldDatas(w, bases);
   const user = userSeason(w), year = w.year;
+  // v4.1: the Hall of Fame vote opens every offseason (game simulation).
+  hallOfFameVote(w, year, datas);
   const freeAgents = [], resigned = {}, userExpiring = [], userControlled = [];
   user.offseasonTrades = true;
   for (const id of LEAGUE_ORDER) {
@@ -394,13 +397,15 @@ export function completeOffseason(previous, bases) {
   for (const id of LEAGUE_ORDER) pools[id] = pools[id].filter(p => !gone.has(p.id));
   // 5. Hand each league its new player pool, then run the normal yearly rollover.
   const teamName = (league, teamId) => bases[league].teams.find(t => t.id === teamId)?.zh || teamId;
-  const leagues = {}, taxReport = {};
+  const leagues = {}, taxReport = {}, retiredPlayers = [];
+  const retiredNumbers = Object.fromEntries(Object.entries(recordsOf(w).retiredNumbers).map(([tm, list]) => [tm, list.map(x => String(x.no))]));
   user.finance[w.teamId].cash -= bonusPaid;
   for (const id of LEAGUE_ORDER) {
     const s = w.leagues[id];
     s.playerPool = pools[id];
     s.ownership = {};
-    const next = advanceSeason(s, bases[id]);
+    const next = advanceSeason(s, bases[id], {retiredNumbers});
+    for (const r of next.offseason?.retirees || []) retiredPlayers.push({...r, league: id});
     next.contracts = contracts[id];
     next.salaries = salaries[id];
     ensureContracts(next, {players: next.playerPool});
@@ -431,6 +436,10 @@ export function completeOffseason(previous, bases) {
   }
   const out = {...w, leagues, year: nextUser.year};
   delete out.offseason;
+  // v4.1 records: retirements (and retired numbers), smaller rows for long-gone role players, award contract bonuses.
+  recordRetirements(out, year, retiredPlayers, departed);
+  compactRecords(out, year);
+  syncHonors(out);
   return out;
 }
 
