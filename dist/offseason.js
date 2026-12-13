@@ -1,9 +1,9 @@
 // World offseason: expiring contracts, a cross-league free-agent market, foreign-player
 // quotas, then the usual aging/retirement/rookie rollover for every league.
-import {advanceSeason, idHash, contractAsk, releaseCheck, releasePlayer, salaryFor, overall, hasBat, hasPitch, teamOf, random, addNews, salaryOf, marketSalary, LEAGUE_PAY, teamStrategy, playerAge, positionsOf, worldRating, payroll, luxuryLine, luxuryTax, moneyScale, LUXURY_MARGIN} from './engine.js?v=45';
-import {hallOfFameVote, recordRetirements, compactRecords, syncHonors, recordsOf} from './records.js?v=45';
-import {LEAGUE_ORDER, LEAGUE_NAME, HOME_LEAGUE, isForeign, userSeason, worldDatas, finishWorld, ensureContracts, trimAI} from './world.js?v=45';
-import {openDraft, autoDraft, draftees as draftList, recordDraft, ROSTER_CAP, focusCost, isProspect} from './draft.js?v=45';
+import {advanceSeason, idHash, contractAsk, releaseCheck, releasePlayer, salaryFor, overall, hasBat, hasPitch, teamOf, random, addNews, salaryOf, marketSalary, LEAGUE_PAY, teamStrategy, playerAge, positionsOf, worldRating, payroll, luxuryLine, luxuryTax, moneyScale, LUXURY_MARGIN} from './engine.js?v=46';
+import {hallOfFameVote, recordRetirements, compactRecords, syncHonors, recordsOf} from './records.js?v=46';
+import {LEAGUE_ORDER, LEAGUE_NAME, HOME_LEAGUE, isForeign, userSeason, worldDatas, finishWorld, ensureContracts, trimAI} from './world.js?v=46';
+import {openDraft, autoDraft, draftees as draftList, recordDraft, ROSTER_CAP, focusCost, isProspect} from './draft.js?v=46';
 
 // How attractive a league is to a free agent, on top of the money.
 // v2.0: gaps narrowed so more players cross leagues.

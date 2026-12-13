@@ -3,10 +3,10 @@
 // and an order from regular-season win percentage. The user's league stops when the user's club
 // is on the clock; the other leagues finish at once. Randomness comes from the draft's own seeded
 // stream (draft.rng) so the existing season streams are not disturbed.
-import {random, idHash, hasBat, hasPitch, overall, ovr, positionsOf, primaryPosition, worldRating, rookieName, rookieNumber, teamOf, teamStrategy, addNews, LEAGUE_PAY, playerAge, developmentCeiling, potential} from './engine.js?v=45';
-import {LEAGUE_ORDER, LEAGUE_NAME, userSeason, worldDatas, scoutCost} from './world.js?v=45';
-import {recordsOf, careerTotals} from './records.js?v=45';
-import {scoutNote} from './draftnotes.js?v=45';
+import {random, idHash, hasBat, hasPitch, overall, ovr, positionsOf, primaryPosition, worldRating, rookieName, rookieNumber, teamOf, teamStrategy, addNews, LEAGUE_PAY, playerAge, developmentCeiling, potential} from './engine.js?v=46';
+import {LEAGUE_ORDER, LEAGUE_NAME, userSeason, worldDatas, scoutCost} from './world.js?v=46';
+import {recordsOf, careerTotals} from './records.js?v=46';
+import {scoutNote} from './draftnotes.js?v=46';
 
 export const DRAFT_VERSION = 1;
 /** Rounds per league (game setting). */
