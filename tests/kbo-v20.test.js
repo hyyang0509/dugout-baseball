@@ -38,7 +38,7 @@ test('players cross leagues every offseason',()=>{
  const w=W.makeWorld(bases,'CPBL','cpbl:ACN',21);
  while(W.userSeason(w).phase!=='finished'){const u=W.userSeason(w);if(u.event)resolveEvent(u,W.worldDatas(w,bases).CPBL,u.event.choices.length-1);W.worldNextDay(w,W.worldDatas(w,bases));}
  const o=O.startOffseason(w,bases);for(const r of o.offseason.userExpiring)O.setExpiringDecision(o,r.id,true);
- const n=O.completeOffseason(o,bases),market=W.userSeason(n).offseason.market,cross=market.cross,moves=market.moves;
+ const n=O.completeOffseason(o,bases,{autoRelease:true}),market=W.userSeason(n).offseason.market,cross=market.cross,moves=market.moves;
  console.log('moves',moves.length,'cross-league',cross.length,[...new Set(cross.map(m=>m.fromLeague+'>'+m.toLeague))].join(' '));
  assert.ok(cross.length>=8,`cross-league moves: ${cross.length}`);
  assert.ok(cross.some(m=>m.toLeague==='KBO'||m.fromLeague==='KBO'));

@@ -3,9 +3,9 @@
 // Everything counts from the first season this save recorded (2027 for new worlds); real players'
 // careers before 2027 are not in the data. Awards and Hall of Fame votes are game simulations.
 // Pure functions on the world object; the screens live in app.js.
-import {hasBat, hasPitch, primaryPosition, teamOf, addNews, clamp, idHash, playerAge} from './engine.js?v=43';
-import {batWar, pitWar, warContext, batLine, pitchLine} from './stats.js?v=43';
-import {MLB_DIVISION, NPB_LEAGUE} from './postseason.js?v=43';
+import {hasBat, hasPitch, primaryPosition, teamOf, addNews, clamp, idHash, playerAge} from './engine.js?v=44';
+import {batWar, pitWar, warContext, batLine, pitchLine} from './stats.js?v=44';
+import {MLB_DIVISION, NPB_LEAGUE} from './postseason.js?v=44';
 
 export const RECORDS_VERSION = 1;
 // Season rows store counting stats as arrays in this order (smaller saves).
@@ -342,7 +342,9 @@ export function closeRegularSeason(w, league, datas) {
       const delta = (mine.some(a => a.id === 'mvp' || a.id === 'pitcher') ? 3 : 0) + (mine.some(a => a.id === 'roy') ? 1 : 0);
       if (delta) fans.sentiment = clamp((fans.sentiment ?? 50) + delta, 0, 100);
     }
-    s.clubAwards = mine.map(a => ({id: a.id, sub: a.sub, pid: a.pid, name: name(a.pid), homegrown: a.id === 'mvp' && homegrown(rec, a.pid, league, s.teamId)}));
+    s.clubAwards = mine.map(a => ({id: a.id, sub: a.sub, pid: a.pid, name: name(a.pid), homegrown: a.id === 'mvp' && homegrown(rec, a.pid, league, s.teamId), ...(a.id === 'mvp' && rec.players[a.pid]?.draft?.user ? {drafted: true} : {})}));
+    // v4.2 慧眼: a player this GM drafted in round 3 or later has 15+ career WAR in this game world.
+    s.draftHits = Object.entries(rec.players).filter(([pid, pr]) => pr.draft?.user && pr.draft.round >= 3 && careerTotals(rec, pid).war >= 15).map(([pid]) => pid);
     const lines = awardLines(result, league, name, club).map(l => ({...l, own: index.get(l.pid) && teamOf(s, index.get(l.pid)) === s.teamId}));
     addNews(s, {category: 'milestone', teamIds: mine.length ? [s.teamId] : [], playerIds: [...new Set(lines.map(l => l.pid).filter(Boolean))], title: `${year} 年度頒獎（遊戲模擬）`, text: `${LEAGUE_NAME[league]}例行賽結束，年度獎項出爐。${mine.length ? `本隊 ${mine.length} 項得獎。` : ''}獎項依本遊戲成績模擬選出，不是真實預測。`, lines});
     if (league === 'NPB' && result.pitcherVacant) addNews(s, {category: 'milestone', teamIds: [], title: `${year} 年澤村賞從缺`, text: '沒有先發投手同時達到 12 場先發、5 勝、防禦率 2.80 以下與規定投球局數，本年度澤村賞從缺（遊戲模擬）。'});

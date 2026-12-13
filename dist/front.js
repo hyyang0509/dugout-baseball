@@ -1,9 +1,9 @@
 // DUGOUT GM layer: the field manager, board goals and job security, GM reputation titles, and fan / pundit buzz.
 // It hooks into the engine (HOOKS) so a season keeps running even if this module is not loaded (tests, AI leagues).
 import {HOOKS, rosterFor, hasBat, hasPitch, ovr, potential, playerAge, payroll, teamStrategy, standings, seasonGames, idHash,
-  moneyScale, clamp, addNews, homeAttendance, normOffer, tradeDeadline, salaryOf, optimizeLineup, currentPicture} from './engine.js?v=43';
-import {teamReport, tradeImpact} from './gm.js?v=43';
-import {seriesWinner} from './postseason.js?v=43';
+  moneyScale, clamp, addNews, homeAttendance, normOffer, tradeDeadline, salaryOf, optimizeLineup, currentPicture} from './engine.js?v=44';
+import {teamReport, tradeImpact} from './gm.js?v=44';
+import {seriesWinner} from './postseason.js?v=44';
 
 const club = (data, id) => data.teams.find(t => t.id === id);
 const seasonYear = s => s.year || 2026;
@@ -252,7 +252,9 @@ function careerFacts(s, data, b) {
     budgetPct: hi > lo ? (s.finance[s.teamId].budget - lo) / (hi - lo) : .5, share: clamp((end - start) / games, 0, 1), joined: b.joinedDay != null,
     titleIds: (gmOf(s).titles || []).map(x => x.id), ...contractFacts(s),
     // v4.1: this club's yearly awards (records.js), for the GM season log and the 培養 MVP achievement.
-    ...(s.clubAwards?.length ? {awards: s.clubAwards.map(x => ({id: x.id, sub: x.sub, name: x.name, homegrown: !!x.homegrown}))} : {})};
+    ...(s.clubAwards?.length ? {awards: s.clubAwards.map(x => ({id: x.id, sub: x.sub, name: x.name, homegrown: !!x.homegrown, ...(x.drafted ? {drafted: true} : {})}))} : {}),
+    // v4.2: late-round draft picks of this GM who became stars (the 慧眼 achievement).
+    ...(s.draftHits?.length ? {draftHits: s.draftHits.length} : {})};
 }
 /** GM contract (v3.7, jobs.js): the locked salary, and on a firing the pay still owed. */
 function contractFacts(s) {

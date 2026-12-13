@@ -1,9 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import * as W from '../dist/world.js?v=43';
-import * as O from '../dist/offseason.js?v=43';
-import {resolveEvent, luxuryLine, luxuryTax, payroll, teamOf, LUXURY_MARGIN, AI_DEADLINE_WINDOW, tradeDeadline} from '../dist/engine.js?v=43';
+import * as W from '../dist/world.js?v=44';
+import * as O from '../dist/offseason.js?v=44';
+import {resolveEvent, luxuryLine, luxuryTax, payroll, teamOf, LUXURY_MARGIN, AI_DEADLINE_WINDOW, tradeDeadline} from '../dist/engine.js?v=44';
 
 const raw = id => JSON.parse(fs.readFileSync(new URL(`../dist/data/roster_${id.toLowerCase()}.json`, import.meta.url), 'utf8'));
 const bases = Object.fromEntries(W.LEAGUE_ORDER.map(id => [id, W.toWorldScale(id, raw(id))]));
@@ -48,7 +48,7 @@ test('one season: AI clubs trade at the deadline; offseason bids respect the pay
   assert.match(r.reason, /豪華稅門檻/);
 
   const cashBefore = s.finance[o.teamId].cash;
-  const n = O.completeOffseason(o, bases), f = W.userSeason(n).finance[n.teamId];
+  const n = O.completeOffseason(o, bases, {autoRelease: true}), f = W.userSeason(n).finance[n.teamId];
   assert.equal(f.taxStreak, 1);
   assert.ok(f.luxuryTax > 0);
   assert.equal(f.ledger[0].type, 'tax');

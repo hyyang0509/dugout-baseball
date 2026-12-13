@@ -1,8 +1,9 @@
 // World offseason: expiring contracts, a cross-league free-agent market, foreign-player
 // quotas, then the usual aging/retirement/rookie rollover for every league.
-import {advanceSeason, contractAsk, releaseCheck, releasePlayer, salaryFor, overall, hasBat, hasPitch, teamOf, random, addNews, salaryOf, marketSalary, LEAGUE_PAY, teamStrategy, playerAge, positionsOf, worldRating, payroll, luxuryLine, luxuryTax, moneyScale, LUXURY_MARGIN} from './engine.js?v=43';
-import {hallOfFameVote, recordRetirements, compactRecords, syncHonors, recordsOf} from './records.js?v=43';
-import {LEAGUE_ORDER, LEAGUE_NAME, HOME_LEAGUE, isForeign, userSeason, worldDatas, finishWorld, ensureContracts, trimAI} from './world.js?v=43';
+import {advanceSeason, idHash, contractAsk, releaseCheck, releasePlayer, salaryFor, overall, hasBat, hasPitch, teamOf, random, addNews, salaryOf, marketSalary, LEAGUE_PAY, teamStrategy, playerAge, positionsOf, worldRating, payroll, luxuryLine, luxuryTax, moneyScale, LUXURY_MARGIN} from './engine.js?v=44';
+import {hallOfFameVote, recordRetirements, compactRecords, syncHonors, recordsOf} from './records.js?v=44';
+import {LEAGUE_ORDER, LEAGUE_NAME, HOME_LEAGUE, isForeign, userSeason, worldDatas, finishWorld, ensureContracts, trimAI} from './world.js?v=44';
+import {openDraft, autoDraft, draftees as draftList, recordDraft, ROSTER_CAP, focusCost, isProspect} from './draft.js?v=44';
 
 // How attractive a league is to a free agent, on top of the money.
 // v2.0: gaps narrowed so more players cross leagues.
@@ -152,6 +153,9 @@ export function startOffseason(previous, bases) {
   freeAgents.sort((a, b) => b.ovr - a.ovr || a.name.localeCompare(b.name));
   const luxury = Object.fromEntries(LEAGUE_ORDER.map(id => [id, luxuryLine(w.leagues[id], datas[id])]));
   w.offseason = {year, freeAgents, resigned, userExpiring, userControlled, postingRequests, bids: {}, luxury};
+  // v4.2: the amateur draft (fictional prospects). Other leagues draft at once; the user's league waits for the user.
+  w.offseason.rosterStart = w.teamId ? clubPlayers(w, datas, w.userLeague, w.teamId).length : 0;
+  openDraft(w, datas);
   const posted = freeAgents.filter(r => r.posting).length;
   addNews(user, {category: 'world', teamIds: [], title: `${year} 休賽季開始：自由球員市場開張`, text: `四個聯盟共有 ${freeAgents.length - posted} 名自由球員進入市場，另有 ${posted} 名日職、中職球員透過入札挑戰美職；你的球隊有 ${userExpiring.length} 名球員合約到期${postingRequests.length ? `，${postingRequests.length} 名球員提出入札請求` : ''}。`});
   return w;
@@ -260,9 +264,11 @@ export function setBid(w, datas, id, bid) {
 }
 
 /** Runs the market, applies contracts and moves, then rolls every league into next year. */
-export function completeOffseason(previous, bases) {
+export function completeOffseason(previous, bases, opts = {}) {
   const w = structuredClone(previous), o = w.offseason;
   if (!o) throw new Error('目前不在休賽季。');
+  // v4.2: picks still open are made by the user's wishlist, then the chief assistant.
+  if (o.draft) autoDraft(w, bases);
   const datas = worldDatas(w, bases), user = userSeason(w), year = o.year;
   // Every player of every league in one place, with its current club baked in.
   const pools = {}, where = new Map();
@@ -392,24 +398,51 @@ export function completeOffseason(previous, bases) {
       fillers.push({id: p.id, name: p.name, teamId, league: club.league, need});
     }
   }
+  // v4.2: drafted players join next. The user's club may not go above its roster limit.
+  const retiredNumbers = Object.fromEntries(Object.entries(recordsOf(w).retiredNumbers).map(([tm, list]) => [tm, list.map(x => String(x.no))]));
+  const drafted = o.draft ? draftList(w, retiredNumbers) : null, released = [];
+  if (drafted && rosters[w.teamId]) {
+    const club = rosters[w.teamId], mine = drafted[w.userLeague].filter(x => x.pick.teamId === w.teamId).length, limit = rosterLimit(o, w.userLeague);
+    if (club.players.length + mine > limit) {
+      if (!opts.autoRelease) throw new Error(`下季名單 ${club.players.length + mine} 人，超過上限 ${limit} 人：請先釋出 ${club.players.length + mine - limit} 人，或使用助理建議。`);
+      // Quick rollovers (advanceWorld, a GM out of work): the lowest-rated players leave, keeping the roster legal.
+      // Players the user chose this winter (re-signed, signed) stay; the rest go lowest-rated first.
+      const chosen = new Set([...o.userExpiring.filter(r => r.keep).map(r => r.id), ...userSigned.map(m => m.id)]);
+      const vet = p => year + 1 - Number(p.birth_date?.slice(0, 4) || 1998) >= 30 && (contracts[club.league][p.id] ?? 1) <= 1 ? 0 : 1;
+      const order = [...club.players].sort((a, b) => chosen.has(a.id) - chosen.has(b.id) || vet(a) - vet(b) || overall(a) - overall(b) || a.id.localeCompare(b.id));
+      for (const p of order) {
+        if (club.players.length + mine <= limit) break;
+        const rest = club.players.filter(q => q !== p); if (rosterShortage(rest)) continue;
+        club.players = rest; released.push({id: p.id, name: p.name, teamId: w.teamId});
+        pools[club.league] = pools[club.league].filter(q => q.id !== p.id); delete contracts[club.league][p.id]; delete salaries[club.league][p.id];
+      }
+    }
+  }
   // 4. Unsigned free agents leave the three leagues.
   const gone = new Set(departed.map(r => r.id));
   for (const id of LEAGUE_ORDER) pools[id] = pools[id].filter(p => !gone.has(p.id));
   // 5. Hand each league its new player pool, then run the normal yearly rollover.
   const teamName = (league, teamId) => bases[league].teams.find(t => t.id === teamId)?.zh || teamId;
-  const leagues = {}, taxReport = {}, retiredPlayers = [];
-  const retiredNumbers = Object.fromEntries(Object.entries(recordsOf(w).retiredNumbers).map(([tm, list]) => [tm, list.map(x => String(x.no))]));
+  const leagues = {}, taxReport = {}, retiredPlayers = [], settled = {}, costs = {};
   user.finance[w.teamId].cash -= bonusPaid;
+  // Draft bonuses (every club) and the user's focus-training fee are charged on the new season's books.
+  if (drafted) for (const id of LEAGUE_ORDER) for (const x of drafted[id]) {
+    contracts[id][x.player.id] = 1; salaries[id][x.player.id] = x.salary;
+    const c = costs[x.pick.teamId] ??= {}; c.draft = (c.draft || 0) + x.bonus;
+  }
+  const focus = (user.focusPlayers || []).filter(pid => rosters[w.teamId]?.players.some(p => p.id === pid));
+  if (focus.length) (costs[w.teamId] ??= {}).focus = focus.length * focusCost(user);
   for (const id of LEAGUE_ORDER) {
     const s = w.leagues[id];
     s.playerPool = pools[id];
     s.ownership = {};
-    const next = advanceSeason(s, bases[id], {retiredNumbers});
+    if (id === w.userLeague) s.focusPlayers = focus;
+    const next = advanceSeason(s, bases[id], drafted ? {retiredNumbers, draftees: drafted[id].map(x => x.player), settle: settleRosters(id, bases[id], w.teamId, contracts[id], salaries[id], settled)} : {retiredNumbers});
     for (const r of next.offseason?.retirees || []) retiredPlayers.push({...r, league: id});
     next.contracts = contracts[id];
     next.salaries = salaries[id];
     ensureContracts(next, {players: next.playerPool});
-    taxReport[id] = fundClubs(s, next, {...bases[id], players: next.playerPool}, lines[id], id === w.userLeague ? {[w.teamId]: bonusPaid} : {});
+    taxReport[id] = fundClubs(s, next, {...bases[id], players: next.playerPool}, lines[id], id === w.userLeague ? {[w.teamId]: bonusPaid} : {}, costs);
     if (id !== w.userLeague) { next.aiOnly = true; trimAI(next); }
     leagues[id] = next;
   }
@@ -421,6 +454,12 @@ export function completeOffseason(previous, bases) {
     nextUser.offseason.market.luxury = {line: t.line, taxed: t.taxed, mine: mine || null};
     if (t.taxed.length) addNews(nextUser, {category: 'world', teamIds: t.taxed.map(x => x.teamId), title: `${LEAGUE_NAME[w.userLeague]}豪華稅：${t.taxed.length} 隊超過門檻`, text: `本季豪華稅門檻 US$${money(t.line)}（遊戲設定，聯盟薪資中位數的 ${Math.round(LUXURY_MARGIN * 100)}%）。` + t.taxed.map(x => `${teamName(w.userLeague, x.teamId)} 超出 US$${money(x.over)}，繳稅 US$${money(x.tax)}`).join('；') + '。'});
     if (mine) addNews(nextUser, {category: 'trade', teamIds: [w.teamId], title: `繳交豪華稅 US$${money(mine.tax)}`, text: `下季薪資 US$${money(mine.pay)}，超過門檻 US$${money(t.line)}。董事會只補助門檻以內的薪資，超出的 US$${money(mine.over)} 由球團自行負擔，另課 ${Math.round(mine.rate * 100)}% 豪華稅${mine.streak > 1 ? `（連續第 ${mine.streak} 年，稅率提高）` : ''}。`}); }
+  if (drafted) {
+    const st = settled[w.userLeague] || {fill: [], cut: []}, myCut = st.cut.filter(p => p.teamId === w.teamId), late = st.fill.filter(p => p.teamId === w.teamId);
+    fillers.push(...late);
+    nextUser.offseason.draft = {year: o.draft.year, picks: drafted[w.userLeague].filter(x => x.pick.teamId === w.teamId).map(x => ({id: x.player.id, name: x.player.name, round: x.pick.round, pick: x.pick.pick, bonus: x.bonus})), cut: st.cut.length, myCut, released};
+    if (released.length) addNews(nextUser, {category: 'trade', teamIds: [w.teamId], title: '名單超過上限，球員離隊', text: `${released.map(r => r.name).join('、')} 未獲續留。`});
+  } else nextUser.offseason.legacyDraft = true;
   const myFill = fillers.filter(f => f.teamId === w.teamId);
   if (myFill.length) addNews(nextUser, {category: 'trade', teamIds: [w.teamId], title: '補強板凳深度', text: `名單守位或人數不足，球團簽下：${myFill.map(f => f.name).join('、')}（一年約）。`});
   for (const r of postings) addNews(nextUser, {category: 'world', teamIds: r.teamId === w.teamId ? [w.teamId] : [], title: r.sold ? `入札成功：${r.name} 加盟${teamName('MLB', r.move.toTeam)}` : `入札無人得標：${r.name} 留在${teamName(r.league, r.teamId)}`, text: r.sold ? `${teamName(r.league, r.teamId)}收到轉隊費 US$${r.move.fee.toLocaleString('en-US')}。${r.move.years} 年合約。` : '沒有美職球隊出價，合約照舊。'});
@@ -437,7 +476,14 @@ export function completeOffseason(previous, bases) {
   const out = {...w, leagues, year: nextUser.year};
   delete out.offseason;
   // v4.1 records: retirements (and retired numbers), smaller rows for long-gone role players, award contract bonuses.
-  recordRetirements(out, year, retiredPlayers, departed);
+  if (drafted) {
+    recordDraft(out, o.draft);
+    // Focus training only continues for players who are still prospects.
+    const rec = recordsOf(out), ns = out.leagues[out.userLeague], pool = ns.playerPool || [];
+    if (ns.focusPlayers) ns.focusPlayers = ns.focusPlayers.filter(pid => { const p = pool.find(q => q.id === pid); return p && teamOf(ns, p) === out.teamId && isProspect(rec, p, playerAge(ns, p)); });
+  }
+  const cut = Object.values(settled).flatMap(x => x.cut);
+  recordRetirements(out, year, retiredPlayers, [...departed, ...released, ...cut]);
   compactRecords(out, year);
   syncHonors(out);
   return out;
@@ -449,7 +495,8 @@ export function completeOffseason(previous, bases) {
  * and wages above the line. Wages above the line come out of the club's own cash, and the overage is taxed
  * (higher in consecutive years).
  */
-function fundClubs(prev, next, data, line = luxuryLine(next, data), bonuses = {}) {
+const COST_LABEL = {draft: '選秀簽約金', focus: '新秀重點培育費'};
+function fundClubs(prev, next, data, line = luxuryLine(next, data), bonuses = {}, costs = {}) {
   const reserve = 20000000 * moneyScale(next), taxed = [];
   for (const t of data.teams) {
     const f = next.finance[t.id]; if (!f) continue;
@@ -461,6 +508,12 @@ function fundClubs(prev, next, data, line = luxuryLine(next, data), bonuses = {}
     f.operatingCost = (f.operatingCost || 0) + tax;
     const year = next.year || '';
     f.ledger = [{day: 0, type: 'funding', label: `${year} 球季董事會補助`, income: grant, salary: 0, cost: 0, attendance: 0, net: grant}];
+    // v4.2: money the club chose to spend (draft bonuses, focus training) is not refunded by the board.
+    for (const [type, cost] of Object.entries(costs[t.id] || {})) {
+      if (!cost) continue;
+      f.cash -= cost; f.operatingCost = (f.operatingCost || 0) + cost;
+      f.ledger.unshift({day: 0, type, label: `${year} ${COST_LABEL[type] || type}`, income: 0, salary: 0, cost, attendance: 0, net: -cost});
+    }
     if (tax) { f.ledger.unshift({day: 0, type: 'tax', label: `${year} 豪華稅`, income: 0, salary: 0, cost: tax, attendance: 0, net: -tax}); taxed.push({teamId: t.id, pay, over, tax, streak, rate: tax / over}); }
   }
   return {line, taxed};
@@ -468,7 +521,68 @@ function fundClubs(prev, next, data, line = luxuryLine(next, data), bonuses = {}
 
 /** Whole offseason with no user input (tests and quick rollovers). */
 export function advanceWorld(previous, bases) {
-  return completeOffseason(startOffseason(previous, bases), bases);
+  return completeOffseason(startOffseason(previous, bases), bases, {autoRelease: true});
+}
+
+/** The user's roster limit this offseason: the league limit, or today's size if the club is already above it. */
+export function rosterLimit(o, league) {
+  return Math.max(ROSTER_CAP[league] || 42, o?.rosterStart || 0);
+}
+/**
+ * After retirements: fill any position a club can no longer cover, then trim AI clubs above the league limit
+ * (lowest-rated players 30 or older whose deals end this year). Returns the new player list.
+ */
+function settleRosters(league, base, userTeam, contracts, salaries, settled) {
+  return (players, nextYear) => {
+    const rng = {rng: idHash(`${league}|${nextYear}`, 'settle') || 1}, fill = [], cut = [];
+    let serial = 500;
+    for (const t of base.teams) {
+      let club = players.filter(p => p.team_id === t.id);
+      for (let guard = 0; guard < 30; guard++) {
+        const need = rosterShortage(club); if (!need) break;
+        const p = depthPlayer({league}, t.id, need, nextYear, ++serial, rng);
+        players.push(p); club.push(p); contracts[p.id] = 1; salaries[p.id] = leagueSalary(p, league);
+        fill.push({id: p.id, name: p.name, teamId: t.id, league, need});
+      }
+      const cap = ROSTER_CAP[league] || 42;
+      if (t.id === userTeam || club.length <= cap) continue;
+      const old = club.filter(p => nextYear - Number(p.birth_date?.slice(0, 4) || 1998) >= 30 && (contracts[p.id] ?? 1) <= 1).sort((a, b) => overall(a) - overall(b) || a.id.localeCompare(b.id));
+      for (const p of old) {
+        if (club.length <= cap) break;
+        const rest = club.filter(q => q !== p); if (rosterShortage(rest)) continue;
+        club = rest; cut.push({id: p.id, name: p.name, teamId: t.id});
+      }
+    }
+    const gone = new Set(cut.map(p => p.id));
+    for (const id of gone) { delete contracts[id]; delete salaries[id]; }
+    settled[league] = {fill, cut};
+    return players.filter(p => !gone.has(p.id));
+  };
+}
+
+/** Projected size of the user's roster next season (before retirements), for the offseason page. */
+export function rosterProjection(w, bases) {
+  const o = w.offseason, datas = worldDatas(w, bases), league = w.userLeague;
+  const players = clubPlayers(w, datas, league, w.teamId);
+  const leaving = new Set([...(o.userExpiring || []).filter(r => !r.keep).map(r => r.id), ...(o.postingRequests || []).filter(r => r.allow).map(r => r.id)]);
+  const d = o.draft, L = d?.leagues[league];
+  const picks = L ? L.order.filter(id => id === w.teamId).length * L.rounds : 0;
+  const count = players.filter(p => !leaving.has(p.id)).length + Object.keys(o.bids || {}).length + picks;
+  const limit = rosterLimit(o, league);
+  return {count, limit, over: Math.max(0, count - limit), draft: !!d};
+}
+/** The assistant's release list: the lowest-rated players not needed to cover a position. */
+export function releaseSuggestions(w, bases, n) {
+  const o = w.offseason, datas = worldDatas(w, bases), league = w.userLeague;
+  const leaving = new Set((o.userExpiring || []).filter(r => !r.keep).map(r => r.id));
+  let club = clubPlayers(w, datas, league, w.teamId).filter(p => !leaving.has(p.id));
+  const out = [];
+  for (const p of [...club].sort((a, b) => overall(a) - overall(b) || a.id.localeCompare(b.id))) {
+    if (out.length >= n) break;
+    const rest = club.filter(q => q !== p); if (rosterShortage(rest)) continue;
+    club = rest; out.push(p);
+  }
+  return out;
 }
 
 export {LEAGUE_PAY, playerAge};
