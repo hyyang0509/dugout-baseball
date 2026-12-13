@@ -1,9 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import * as W from '../dist/world.js?v=42';
-import * as O from '../dist/offseason.js?v=42';
-import {resolveEvent, luxuryLine, luxuryTax, payroll, teamOf, LUXURY_MARGIN, AI_DEADLINE_WINDOW, tradeDeadline} from '../dist/engine.js?v=42';
+import * as W from '../dist/world.js?v=43';
+import * as O from '../dist/offseason.js?v=43';
+import {resolveEvent, luxuryLine, luxuryTax, payroll, teamOf, LUXURY_MARGIN, AI_DEADLINE_WINDOW, tradeDeadline} from '../dist/engine.js?v=43';
 
 const raw = id => JSON.parse(fs.readFileSync(new URL(`../dist/data/roster_${id.toLowerCase()}.json`, import.meta.url), 'utf8'));
 const bases = Object.fromEntries(W.LEAGUE_ORDER.map(id => [id, W.toWorldScale(id, raw(id))]));

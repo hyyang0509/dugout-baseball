@@ -60,7 +60,7 @@ export function seasonRecord(worldId, h, fallbackLeague) {
     playoffs: !!(h.playoffs || h.champion), rounds: h.rounds || 0, champion: !!h.champion, grade: h.grade ?? null, confidence: h.confidence ?? null,
     fired: !!h.fired, midseason: !!h.midseason, joined: !!h.joined, difficulty: h.difficulty || 'easy', titleIds: h.titleIds || [],
     budgetPct: h.budgetPct ?? .5, share: h.share ?? 1, legacy: h.league == null && !h.unemployed,
-    contractSalary: h.contractSalary ?? null, owed: h.owed || 0, leftEarly: !!h.leftEarly, unemployed: !!h.unemployed};
+    contractSalary: h.contractSalary ?? null, owed: h.owed || 0, leftEarly: !!h.leftEarly, unemployed: !!h.unemployed, awards: h.awards || []};
   return {...e, ...payFor(e)};
 }
 
@@ -149,6 +149,7 @@ export const ACHIEVEMENTS = [
   {id: 'allLeagues', label: '四聯盟制霸', desc: '美職、日職、韓職、中職都拿過總冠軍。'},
   {id: 'hellSurvivor', label: '地獄生還', desc: '地獄難度打完整季沒有被解職。'},
   {id: 'hellChampion', label: '地獄冠軍', desc: '地獄難度拿下總冠軍。'},
+  {id: 'developedMvp', label: '培養 MVP', desc: '本隊球員拿下年度 MVP，而且他在本隊打滿 3 季（本遊戲生涯，遊戲模擬獎項）。'},
 ];
 /** Unlocked achievements, each with the first year it happened. */
 export function achievements(gm) {
@@ -171,6 +172,7 @@ export function achievements(gm) {
     if (e.fired) { lastFired = e; seasonsSinceFired = 0; } else if (lastFired && !e.midseason) seasonsSinceFired++;
     if (e.difficulty === 'hell' && !e.fired && !e.joined && !e.midseason && !e.legacy) give('hellSurvivor', e);
     if (e.difficulty === 'hell' && e.champion) give('hellChampion', e);
+    if (e.awards?.some(x => x.id === 'mvp' && x.homegrown)) give('developedMvp', e);
   }
   return [...got.values()];
 }

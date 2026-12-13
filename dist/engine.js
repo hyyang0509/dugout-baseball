@@ -1,7 +1,7 @@
 // DUGOUT simulation v4. Seeded randomness, browser-independent engine.
-import {STORIES,STORY_BY_ID,RARITY_WEIGHT,RARITY_LABEL,traitsOf,TRAIT_LABELS,TRAIT_HINTS} from './stories.js?v=42';
+import {STORIES,STORY_BY_ID,RARITY_WEIGHT,RARITY_LABEL,traitsOf,TRAIT_LABELS,TRAIT_HINTS} from './stories.js?v=43';
 export {STORIES,RARITY_LABEL,TRAIT_LABELS,TRAIT_HINTS};
-import {formatFor,startPlayoffs,advancePlayoffs,seriesDone,seriesGame,migratePlayoffs,playoffPicture,teamAlive} from './postseason.js?v=42';
+import {formatFor,startPlayoffs,advancePlayoffs,seriesDone,seriesGame,migratePlayoffs,playoffPicture,teamAlive} from './postseason.js?v=43';
 export const VERSION=5;
 export const SEASON_GAMES=81;
 // v2.7: more stories, shown less often (was .40).
@@ -618,10 +618,13 @@ export function contractAsk(s,p,league=p.league){
  const b=s.batting?.[p.id],pi=s.pitching?.[p.id];
  if(b?.pa>=150){const ops=((b.h+b.bb)/Math.max(1,b.ab+b.bb))+((b.h+(b.d||0)+2*(b.t||0)+3*b.hr)/Math.max(1,b.ab));factor+=clamp((ops-.72)*.6,-.1,.15);}
  if(pi?.outs>=150){const era=(pi.er??pi.r)*27/pi.outs;factor+=clamp((4.2-era)*.04,-.1,.15);}
+ factor*=1+honorBonus(s,p);
  const ask=Math.max(10000,Math.round(base*factor/10000)*10000),floor=Math.round(ask*(.86+((h>>>5)%8)/100-mood)/10000)*10000;
  return {ask,floor,market:base};
 }
 /** How a salary offer is likely to land, without revealing the exact floor. */
+// v4.1 awards (records.js keeps s.honors in sync): MVP or best pitcher in the last two seasons +10%, other awards +5%.
+export function honorBonus(s,p){return (s?.honors?.[p.id]||[]).reduce((m,a)=>Math.max(m,a.id==='mvp'||a.id==='pitcher'?.1:.05),0);}
 export function offerOutlook(ask,floor,offer){return offer>=ask?'sure':offer>=floor?'likely':offer>=floor*.95?'maybe':'no';}
 export const OUTLOOK_LABEL={sure:'一定接受',likely:'應該會接受',maybe:'看他心情',no:'幾乎不可能'};
 /** In-season extension for a player in the last year of his deal. */
@@ -994,15 +997,17 @@ function rookieName(s,league,taken){
  taken?.add(name);
  return name;
 }
-function rookie(s,template,teamId,year,serial,taken){
+function rookie(s,template,teamId,year,serial,taken,retired=null){
  const league=template.league,name=rookieName(s,league,taken);
  const age=18+Math.floor(random(s)*5),ratings={};
  // Rookie ratings are drawn on the league's own scale, then put on the world scale.
  for(const key of Object.keys(template.ratings)){const v=clamp(36+Math.floor(random(s)*17),20,80);ratings[key]=league?worldRating(league,key,v):v;}
  const id=`sim:${year}:${teamId}:${serial}`;
- return {id,name:`${name}（虛構新人）`,team_id:teamId,...(league?{league,origin:{NPB:'JPN',KBO:'KOR',CPBL:'TWN'}[league]||'INTL'}:{}),position:hasBat(template)?primaryPosition(template):template.position,positions:[...positionsOf(template)],role:template.role,ratings,birth_date:`${year-age}-07-01`,bats:template.bats||'R',throws:template.throws||'R',jersey_number:String(10+Math.floor(random(s)*80)),status:'Active',simulated:true,rookieYear:year,developmentPotential:league?worldRating(league,'contact',56+Math.floor(random(s)*20)):56+Math.floor(random(s)*20)};
+ return {id,name:`${name}（虛構新人）`,team_id:teamId,...(league?{league,origin:{NPB:'JPN',KBO:'KOR',CPBL:'TWN'}[league]||'INTL'}:{}),position:hasBat(template)?primaryPosition(template):template.position,positions:[...positionsOf(template)],role:template.role,ratings,birth_date:`${year-age}-07-01`,bats:template.bats||'R',throws:template.throws||'R',jersey_number:rookieNumber(s,retired?.[teamId]),status:'Active',simulated:true,rookieYear:year,developmentPotential:league?worldRating(league,'contact',56+Math.floor(random(s)*20)):56+Math.floor(random(s)*20)};
 }
-export function advanceSeason(previous,base){
+// Retired numbers (v4.1) are never handed to a new player; with none retired this draws exactly as before.
+function rookieNumber(s,avoid){let no=String(10+Math.floor(random(s)*80));for(let i=0;avoid?.length&&avoid.includes(no)&&i<12;i++)no=String(10+Math.floor(random(s)*80));if(avoid?.includes(no))for(let n=10;n<100;n++)if(!avoid.includes(String(n))){no=String(n);break;}return no;}
+export function advanceSeason(previous,base,opts={}){
  if(previous.phase!=='finished'||!previous.champion)throw new Error('請先完成本季冠軍賽，再進入下一季。');
  // Work on a clone: failures must leave the completed season intact.
  const old=structuredClone(previous),data=seasonData(base,old),year=(old.year||2026)+1;
@@ -1015,7 +1020,7 @@ export function advanceSeason(previous,base){
   if(hasBat(p)&&!DEF_SPOTS.includes(p.position)&&p.position!=='DH'){p.position=primaryPosition(original);p.positions=[...positionsOf(original)];}
   const retireChance=age>=45?1:age>=37?Math.min(.85,.10+(age-37)*.09):0;
   if(retireChance&&random(old)<retireChance){
-   retirees.push({id:p.id,name:p.name,teamId,age});const next=rookie(old,p,teamId,year,++serial,taken);players.push(next);newcomers.push({id:next.id,name:next.name,teamId,age:year-Number(next.birth_date.slice(0,4)),position:positionsOf(next).join('/')});continue;
+   retirees.push({id:p.id,name:p.name,teamId,age,no:p.jersey_number||null});const next=rookie(old,p,teamId,year,++serial,taken,opts.retiredNumbers);players.push(next);newcomers.push({id:next.id,name:next.name,teamId,age:year-Number(next.birth_date.slice(0,4)),position:positionsOf(next).join('/')});continue;
   }
   const before=overall(p),deltas={};p.developmentPotential??=clamp(Math.round(before)+4+Math.floor(random(old)*9),45,80);
   for(const [key,value] of Object.entries(p.ratings)){
@@ -1032,7 +1037,7 @@ export function advanceSeason(previous,base){
   for(let i=0;i<2&&pool.length<42;i++){
    const candidates=source.filter(i===0?hasBat:hasPitch),template=candidates[Math.floor(random(old)*candidates.length)];
    if(!template)throw new Error(`${t.zh} 缺少新人守位範本。`);
-   const next=rookie(old,template,t.id,year,++serial,taken);pool.push(next);players.push(next);newcomers.push({id:next.id,name:next.name,teamId:t.id,age:year-Number(next.birth_date.slice(0,4)),position:positionsOf(next).join('/')});
+   const next=rookie(old,template,t.id,year,++serial,taken,opts.retiredNumbers);pool.push(next);players.push(next);newcomers.push({id:next.id,name:next.name,teamId:t.id,age:year-Number(next.birth_date.slice(0,4)),position:positionsOf(next).join('/')});
   }
  }
  const nextData={...base,players},next=makeSeason(nextData,old.teamId,old.rng);

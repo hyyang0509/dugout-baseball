@@ -9,7 +9,7 @@
 
 ## 存檔與引擎
 
-- 世界存檔鍵：dugout.world.v1（v3.3 起在 IndexedDB，見 v3.3）；dugout.save.v1 等是 v0.7 以前的單一聯盟存檔，不再使用。engine VERSION=5。v4.0 起世界模式換季時的董事會補助改由 offseason.js fundClubs 計算（豪華稅）。
+- 世界存檔鍵：dugout.world.v1（v3.3 起在 IndexedDB，見 v3.3）；dugout.save.v1 等是 v0.7 以前的單一聯盟存檔，不再使用。engine VERSION=5。v4.1 起世界存檔頂層有 records（紀錄室，見 v4.1）。v4.0 起世界模式換季時的董事會補助改由 offseason.js fundClubs 計算（豪華稅）。
 - year/career/playerPool/offseason 保存年度演化；讀取時先 seasonData(base,save)，再 migrateSeason。
 - advanceSeason 克隆舊存檔後演化。重新開局必須使用獨立的 baseData 初始名單。
 - 世界存檔用 world.packWorld 寫入：playerPool 中與原始快照相同的靜態欄位（STATIC_KEYS：來源網址、原文姓名、資料來源、投打、背號等）不寫入，restoreWorld 一開始以 unpackPools 依球員 id 從目前 bases 補回。新增會在比賽中改變的欄位時，不可放進 STATIC_KEYS。非使用者聯盟 trimAI 時清掉 s.offseason（年度變化清單只給使用者聯盟看）。
@@ -28,6 +28,7 @@
 1. 舊網址存檔移轉，保留原進度並驗證內容。
 2. 帳號、雲端存檔、版本衝突保護與備份。玩家存檔不可提交 GitHub。
 3. 多聯盟統一球員 ID、資料格式、賽制與能力尺度，再做跨聯盟交流。
+0. v4.2 選秀與新秀培育（規格第二部分；v4.1 紀錄室已上線，見本文件「v4.1」）。
 4. 跨聯盟重複球員：韓職 2026 名單的 崔斯坦（Tristan Beck）、華森（Troy Watson）、福谷浩司，仍在較舊的美職、日職快照裡（README「韓職資料」）。已登記在 data_pipeline/cross_league_reviewed.json 的 duplicates。下次更新美職／日職名單時一併處理；直接從名單刪除會讓已有 playerPool 的存檔補不回 STATIC_KEYS（投打等），舊名單也要依 LEGACY_ROSTERS 保留。
 
 四聯盟（美職、日職、韓職、中職）都已在同一個世界運作；跨聯盟交流賽尚未實作。日職、中職能力已依成績換算（v2.x，enrich_asia_ratings.py），詳見 README。
@@ -200,3 +201,23 @@
 - 模擬（MLB，每年拿七成現金砸簽約金）：v3.9 簽約金每年都會被補回（現金一直約 1.15 億）；v4.0 簽了 7,500 萬之後，下一個休賽季只剩約 1,800 萬能用，現金沒有變負。日職、韓職各模擬兩季，沒有球隊被課稅；測試檢查 AI 球隊薪資都在門檻的 1.6 倍以內。
 - 資產版本號 v=42。
 
+
+## v4.1 年度獎項與紀錄室
+
+- dist/records.js（純函式，畫面在 app.js）。世界存檔頂層 w.records＝{version, since, seed, players, awards, retiredNumbers, hofBallot, milestonesSent, champions, hofYears, notices, pendingNumbers}。四個聯盟共用，以球員 ID 為鍵。makeWorld 建立；舊存檔由 restoreWorld 的 recordsOf 補上（例行賽中升級 since＝當年，否則下一年）。packWorld 原樣寫入，匯出／匯入一起帶走。
+- players[pid]＝{name, league, teamId, no, seasons:[{y, lg, tm, b, p, war, pw, qb, qp}], awards:[{y, lg, id, sub?}], retired, hof, hofDropped, draft}。b、p 依 BAT_KEYS、PIT_KEYS 存陣列；war 是打擊＋投球，pw 是投手 WAR；qb、qp 表示當季達規定打席／局數（排行榜的 AVG、OPS、ERA 用）。compactRecords 把「退役滿 5 年、WAR < 3、沒得獎」的球員合併成每隊一筆（y: 0，n＝季數），單季排行榜略過這些列。季打席 < 30 且局數 < 10 的球員不建紀錄（已有紀錄的照常加）。
+- 寫入時機：world.js 的 worldNextDay 與 finishWorld 在每個聯盟 nextDay 後呼叫 observeDay(w, league, before, datas, results)：例行賽 → 其他 phase 時 closeRegularSeason（awards[lg][year] 已存在就跳過＝冪等）；進入 finished 時記 champions[lg][year]；使用者聯盟例行賽中每天 dailyRecords（里程碑與隊史紀錄逼近／追平）。addLeague 的補跑不經過這裡。
+- 獎項（chooseAwards）：sub 依 postseason.js 的 MLB_DIVISION／NPB_LEAGUE 分 AL/NL、CL/PL，其他聯盟整個聯盟。規定打席 ceil(3.1 × 球隊場數)、局數 1.0 × 場數；MVP 與賽揚獎要 60%。雜訊不用 random(s)，而是以 records.seed（createdAt＋種子）＋聯盟＋年＋球員 idHash，同一存檔重跑結果一致，也不改動比賽的亂數序列。結果另存 core（各隊當季 WAR 前 5 名，判斷冠軍主力）。新人王：虛構新人 rookieYear ≥ year−1；真實球員 2027 年 23 歲以下、之前在本遊戲 AB < 130 且局數 < 50。SAWAMURA＝{gs 12, w 5, era 2.8}。
+- 影響：使用者聯盟本隊得獎改 s.fans.sentiment；s.clubAwards 給 front.js careerFacts（GM 紀錄 e.awards，career.js 成就 developedMvp）。syncHonors 把最近兩季的獎項寫進各聯盟 s.honors，engine.js honorBonus 讓 contractAsk 乘上 1.10／1.05。closeRegularSeason、completeOffseason 之後與 restoreWorld 都會同步。
+- 通知：records.notices（awards、hof）與 pendingNumbers。app 的 noticeModal() 在模擬結束、關閉視窗與 render 時顯示；模擬迴圈遇到新通知會停下，所以例行賽最後一天停在頒獎視窗。背號決定的視窗不能直接關閉。
+- 退休：completeOffseason 收集各聯盟 advanceSeason 的 retirees（多了 no＝背號）與沒拿到合約離開的自由球員，recordRetirements 寫 retired＝最後出賽年；符合 jerseyCase 的本隊球員進 pendingNumbers（decideNumber 處理：引退儀式 CEREMONY_COST × 聯盟薪資比例），電腦球隊自動退休。advanceSeason(s, base, {retiredNumbers}) 讓 rookie() 抽背號時避開；沒有退休背號時抽法與 v4.0 相同。offseason.js 的 depthPlayer 背號沒有避開（60 號以上）。
+- 名人堂：startOffseason 在 finishWorld 後呼叫 hallOfFameVote(w, year, datas)（hofYears 防止重複）。資格：retired ≤ year−1、本遊戲 6 季以上；歸入季數最多的聯盟（homeLeague）。得票＝分數 ÷ HOF_SCALE[聯盟] × 75 ＋ 雜訊 ±8，上限 99。HOF_SCALE：美職 40、日職 34、韓職 32、中職 26（tools/sim-records.mjs 兩個種子各 15 季調整，見 CHANGELOG）。
+- 畫面：側欄 page 'records'（手機底部列不放；從頒獎視窗、辦公室「歷年紀錄」的按鈕進入）。姓名按鈕 data-action="rplayer"：還在名單上就開一般球員卡，否則開 record-player 卡。球員卡多了 awardBadgeRow、careerTable、awardListHTML。新聞可帶 lines:[{text, own, pid}]（本隊加粗）。
+- tools/sim-records.mjs（不在 npm test）：`node tools/sim-records.mjs 15 CPBL 7`，一季約 12 秒；設定 SIM_OUT 會把最後的 records 存成 JSON。
+- tests/records-v41.test.js：模擬一個完整例行賽（NPB 使用者），另以合成資料測新人王、排行榜、名人堂；存檔大小以 10 年的合成紀錄＋一季真實世界檢查 < 1.5MB（gzip）。
+- 資產版本號 v=43。
+
+### v4.2 之後
+
+- 規格（選秀與新秀培育）見擁有者提供的「年度獎項、紀錄室、選秀與新秀培育 規格」第二部分；records.players[pid].draft 欄位已預留，homegrown 判斷已會看 draft.tm。
+- 中職名人堂入選仍偏少（15 季約 0–1 人）；如果玩家覺得太少，可再降低 HOF_SCALE.CPBL。

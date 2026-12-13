@@ -1,7 +1,8 @@
 // World mode: MLB, NPB, KBO and CPBL run side by side in one save, on one rating scale.
 // Each league keeps its own season state (schedule, standings, playoffs); the user
 // manages one club and the other two leagues are fully simulated by the AI.
-import {makeSeason, nextDay, seasonData, migrateSeason, standings, overall, ovr, primaryPosition, hasBat, hasPitch, teamOf, addNews, VERSION, LEAGUE_SCALE, worldRating, salaryOf} from './engine.js?v=42';
+import {recordsOf, observeDay, emptyRecords, syncHonors} from './records.js?v=43';
+import {makeSeason, nextDay, seasonData, migrateSeason, standings, overall, ovr, primaryPosition, hasBat, hasPitch, teamOf, addNews, VERSION, LEAGUE_SCALE, worldRating, salaryOf} from './engine.js?v=43';
 
 export const WORLD_VERSION = 1;
 export const WORLD_KEY = 'dugout.world.v1';
@@ -59,7 +60,8 @@ export function makeWorld(bases, userLeague, teamId, seed = Date.now()) {
     ensureContracts(s, bases[id]);
     leagues[id] = s;
   });
-  return {kind: 'world', worldVersion: WORLD_VERSION, userLeague, teamId, year: leagues[userLeague].year, leagues, digest: [], createdAt: new Date().toISOString()};
+  const createdAt = new Date().toISOString();
+  return {kind: 'world', worldVersion: WORLD_VERSION, userLeague, teamId, year: leagues[userLeague].year, leagues, digest: [], createdAt, records: emptyRecords(leagues[userLeague].year, createdAt + '|' + (seed >>> 0))};
 }
 
 // Contracts: years left including the current season (1 = expires after this season).
@@ -142,7 +144,9 @@ export function worldNextDay(w, datas, options = {}) {
   const user = userSeason(w);
   if (user.event) return [];
   const userWasLive = user.phase !== 'finished';
+  const userBefore = {phase: user.phase};
   const results = userWasLive ? nextDay(user, datas[w.userLeague], options) : [];
+  if (userWasLive) observeDay(w, w.userLeague, userBefore, datas, results);
   for (const id of LEAGUE_ORDER) {
     if (id === w.userLeague) continue;
     const s = w.leagues[id];
@@ -154,6 +158,7 @@ export function worldNextDay(w, datas, options = {}) {
     s.event = null;
     trimAI(s);
     digestAI(w, id, before, s, datas);
+    observeDay(w, id, before, datas);
   }
   if (userWasLive && user.phase === 'regular' && user.day > 0 && user.day % 7 === 0) weeklyDigest(w, datas);
   if (userWasLive) progressScouting(w);
@@ -181,8 +186,8 @@ export function finishWorld(w, datas, maxDays = 400) {
       const s = w.leagues[id];
       if (s.phase === 'finished') continue;
       const before = {phase: s.phase};
-      if (id === w.userLeague) { if (s.event) s.event = null; nextDay(s, datas[id], {}); continue; }
-      nextDay(s, datas[id], {}); s.event = null; trimAI(s); digestAI(w, id, before, s, datas);
+      if (id === w.userLeague) { if (s.event) s.event = null; const results = nextDay(s, datas[id], {}); observeDay(w, id, before, datas, results); continue; }
+      nextDay(s, datas[id], {}); s.event = null; trimAI(s); digestAI(w, id, before, s, datas); observeDay(w, id, before, datas);
     }
   }
   if (!worldFinished(w)) throw new Error('其他聯盟的球季未能完成。');
@@ -223,6 +228,9 @@ export function restoreWorld(parsed, bases) {
   if (!parsed.leagues[parsed.userLeague].teams[parsed.teamId]) throw new Error('存檔格式不符');
   parsed.digest ??= [];
   scouting(parsed);
+  // v4.1: records start from the next data point for older saves.
+  recordsOf(parsed);
+  syncHonors(parsed);
   return parsed;
 }
 
