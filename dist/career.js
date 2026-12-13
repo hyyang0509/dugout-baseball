@@ -60,7 +60,7 @@ export function seasonRecord(worldId, h, fallbackLeague) {
     playoffs: !!(h.playoffs || h.champion), rounds: h.rounds || 0, champion: !!h.champion, grade: h.grade ?? null, confidence: h.confidence ?? null,
     fired: !!h.fired, midseason: !!h.midseason, joined: !!h.joined, difficulty: h.difficulty || 'easy', titleIds: h.titleIds || [],
     budgetPct: h.budgetPct ?? .5, share: h.share ?? 1, legacy: h.league == null && !h.unemployed,
-    contractSalary: h.contractSalary ?? null, owed: h.owed || 0, leftEarly: !!h.leftEarly, unemployed: !!h.unemployed, awards: h.awards || [], draftHits: h.draftHits || 0};
+    contractSalary: h.contractSalary ?? null, owed: h.owed || 0, leftEarly: !!h.leftEarly, unemployed: !!h.unemployed, awards: h.awards || [], draftHits: h.draftHits || 0, asia: h.asia || 0};
   return {...e, ...payFor(e)};
 }
 
@@ -152,6 +152,7 @@ export const ACHIEVEMENTS = [
   {id: 'developedMvp', label: '培養 MVP', desc: '本隊球員拿下年度 MVP，而且他在本隊打滿 3 季（本遊戲生涯，遊戲模擬獎項）。'},
   {id: 'sharpEye', label: '慧眼', desc: '你在第 3 輪以後選進的球員，本遊戲生涯 WAR 達到 15。'},
   {id: 'draftedMvp', label: '親手培養的 MVP', desc: '你親手選秀選進的球員拿下年度 MVP（遊戲模擬獎項）。'},
+  {id: 'asiaKing', label: '亞洲之王', desc: '率領日職、韓職或中職冠軍隊，拿下亞洲職棒大賽冠軍（遊戲模擬）。'},
 ];
 /** Unlocked achievements, each with the first year it happened. */
 export function achievements(gm) {
@@ -177,6 +178,7 @@ export function achievements(gm) {
     if (e.awards?.some(x => x.id === 'mvp' && x.homegrown)) give('developedMvp', e);
     if (e.awards?.some(x => x.id === 'mvp' && x.drafted)) give('draftedMvp', e);
     if (e.draftHits > 0) give('sharpEye', e);
+    if (e.asia === 1) give('asiaKing', e);
   }
   return [...got.values()];
 }

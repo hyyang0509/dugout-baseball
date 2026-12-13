@@ -1,12 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import * as W from '../dist/world.js?v=46';
-import * as O from '../dist/offseason.js?v=46';
-import * as J from '../dist/jobs.js?v=46';
-import {careerOf, careerTotals} from '../dist/career.js?v=46';
-import {resolveEvent, positionsOf} from '../dist/engine.js?v=46';
-import {gmOf, ensureFront, setDifficulty, jobLost} from '../dist/front.js?v=46';
+import * as W from '../dist/world.js?v=47';
+import * as O from '../dist/offseason.js?v=47';
+import * as J from '../dist/jobs.js?v=47';
+import {careerOf, careerTotals} from '../dist/career.js?v=47';
+import {resolveEvent, positionsOf} from '../dist/engine.js?v=47';
+import {gmOf, ensureFront, setDifficulty, jobLost} from '../dist/front.js?v=47';
 
 const raw = id => JSON.parse(fs.readFileSync(new URL(`../dist/data/roster_${id.toLowerCase()}.json`, import.meta.url), 'utf8'));
 const bases = Object.fromEntries(W.LEAGUE_ORDER.map(id => [id, W.toWorldScale(id, raw(id))]));
