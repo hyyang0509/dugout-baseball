@@ -255,3 +255,10 @@
 - engine.js rookieFutureValue／rookieCeiling（補位新人，v4.2 起世界存檔已不產生）：45% 38–41、30% 42–46、16% 47–50、7% 51–56、2% 57–64，換成世界尺度且不低於目前 overall＋1～3。
 - world.js restoreWorld：unpackPools 之後先 retagGenerated（整個存檔字串中的舊標記換成 *），再 recalibratePotential：playerPool 中沒有 ceilingModel 的 sim: 依 id 雜湊重抽、draft: 的 developmentPotential 減 10×聯盟 spread（不低於目前 overall）；offseason.draft 各聯盟 pool 的 draftPot 減 10、developmentPotential 同上。處理後設 ceilingModel:2，所以只做一次。
 
+## v4.3.2 自動先發的最佳化
+
+- engine.js bestNine(pool,val)：對 9 個守位做位元 DP（2^9 狀態 × 打者數），找出合法守位下總值最高的九人與守位。每人在守位的值＝val×(1−w)＋defenseAt×w（w＝OVR_DEF_WEIGHT），DH＝val−2；只考慮 positionsOf 列出的守位。
+- autoLineup 先用 bestNine；名單上沒人能守某個位置時，改用 bestNine 的緊急模式（捕手以外的位置可由沒列該守位的打者守，扣 12 分，同 assignFielding 的緊急守位），仍不行才退回舊演算法。
+- assignFielding 在沒有 preferred（玩家指定守位）時直接回傳 bestNine 的守位（先正常、再緊急；opts.strict 不用緊急）；有 preferred 時仍走原本的增廣路徑與防守交換，所以玩家手動守位與交易後原位替換不變。
+- 過去的增廣路徑演算法只保證可行配對，會在 DH 或後段守位把強打擠下、拉進弱的補位球員（MLB 種子 77 開季時 240 個守位中 23 個有明顯更好的板凳球員）。gm.js 的 teamProfile／bestLineup 都用 autoLineup，所以一起修正。
+
