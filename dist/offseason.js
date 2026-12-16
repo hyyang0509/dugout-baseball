@@ -1,10 +1,10 @@
 // World offseason: expiring contracts, a cross-league free-agent market, foreign-player
 // quotas, then the usual aging/retirement/rookie rollover for every league.
-import {advanceSeason, idHash, contractAsk, releaseCheck, releasePlayer, salaryFor, overall, hasBat, hasPitch, teamOf, random, addNews, salaryOf, marketSalary, LEAGUE_PAY, teamStrategy, playerAge, positionsOf, worldRating, payroll, luxuryLine, luxuryTax, moneyScale, LUXURY_MARGIN} from './engine.js?v=47';
-import {hallOfFameVote, recordRetirements, compactRecords, syncHonors, recordsOf} from './records.js?v=47';
-import {LEAGUE_ORDER, LEAGUE_NAME, HOME_LEAGUE, isForeign, userSeason, worldDatas, finishWorld, ensureContracts, trimAI} from './world.js?v=47';
-import {playAsiaSeries, playExhibitions, intlOf} from './intl.js?v=47';
-import {openDraft, autoDraft, draftees as draftList, recordDraft, ROSTER_CAP, focusCost, isProspect} from './draft.js?v=47';
+import {advanceSeason, idHash, contractAsk, releaseCheck, releasePlayer, salaryFor, overall, hasBat, hasPitch, teamOf, random, addNews, salaryOf, marketSalary, LEAGUE_PAY, teamStrategy, playerAge, positionsOf, worldRating, payroll, luxuryLine, luxuryTax, moneyScale, LUXURY_MARGIN} from './engine.js?v=48';
+import {hallOfFameVote, recordRetirements, compactRecords, syncHonors, recordsOf} from './records.js?v=48';
+import {LEAGUE_ORDER, LEAGUE_NAME, HOME_LEAGUE, isForeign, userSeason, worldDatas, finishWorld, ensureContracts, trimAI} from './world.js?v=48';
+import {playAsiaSeries, playExhibitions, intlOf} from './intl.js?v=48';
+import {openDraft, autoDraft, draftees as draftList, recordDraft, ROSTER_CAP, focusCost, isProspect} from './draft.js?v=48';
 
 // How attractive a league is to a free agent, on top of the money.
 // v2.0: gaps narrowed so more players cross leagues.
@@ -88,7 +88,7 @@ function depthPlayer(club, teamId, need, year, serial, rngState) {
     : {contact: local(), power: local(), eye: local(), speed: 45, defense: 45 + Math.floor(random(rngState) * 6)};
   for (const k of Object.keys(ratings)) ratings[k] = worldRating(league, k, ratings[k]);
   const age = 24 + Math.floor(random(rngState) * 6);
-  return {id: `depth:${year}:${teamId}:${serial}`, name: `${name}（補強球員）`, team_id: teamId, league, origin: {NPB: 'JPN', KBO: 'KOR', CPBL: 'TWN'}[league] || 'INTL',
+  return {id: `depth:${year}:${teamId}:${serial}`, name: `${name}*`, team_id: teamId, league, origin: {NPB: 'JPN', KBO: 'KOR', CPBL: 'TWN'}[league] || 'INTL',
     position, positions: pitcher ? ['P'] : position === 'DH' ? ['DH'] : [position, 'DH'], role: pitcher ? 'RP' : null, ratings,
     birth_date: `${year - age}-04-01`, bats: 'R', throws: 'R', jersey_number: String(60 + serial % 39), status: 'Active', simulated: true};
 }

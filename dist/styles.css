@@ -662,6 +662,8 @@ html .team-badge,html[data-theme=dark] .team-badge,html .hero-team .team-badge,h
 .draft-board td .player-name small{display:inline;margin-left:6px}
 }
 @media(max-width:640px){.draft-board tr{grid-template-columns:auto auto auto 1fr}.draft-board td:nth-child(4) small{display:inline;margin-left:4px}}
+/* v4.3.1: on 375px phones the potential range ran past the card; let it wrap under the grade. */
+@media(max-width:640px){.draft-board tr{column-gap:10px}.draft-board td:nth-child(4){white-space:normal;min-width:0}.draft-board td:nth-child(4) small{white-space:nowrap}}
 /* v4.3 國際賽：交流賽與亞洲職棒大賽 */
 .intl-games{display:grid;gap:6px;padding:4px 20px 12px}
 .intl-game{border:1px solid var(--line);border-radius:8px;background:var(--paper)}

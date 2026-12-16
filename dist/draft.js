@@ -3,10 +3,10 @@
 // and an order from regular-season win percentage. The user's league stops when the user's club
 // is on the clock; the other leagues finish at once. Randomness comes from the draft's own seeded
 // stream (draft.rng) so the existing season streams are not disturbed.
-import {random, idHash, hasBat, hasPitch, overall, ovr, positionsOf, primaryPosition, worldRating, rookieName, rookieNumber, teamOf, teamStrategy, addNews, LEAGUE_PAY, playerAge, developmentCeiling, potential} from './engine.js?v=47';
-import {LEAGUE_ORDER, LEAGUE_NAME, userSeason, worldDatas, scoutCost} from './world.js?v=47';
-import {recordsOf, careerTotals} from './records.js?v=47';
-import {scoutNote} from './draftnotes.js?v=47';
+import {random, idHash, hasBat, hasPitch, overall, ovr, positionsOf, primaryPosition, worldRating, rookieName, rookieNumber, teamOf, teamStrategy, addNews, LEAGUE_PAY, playerAge, developmentCeiling, potential} from './engine.js?v=48';
+import {LEAGUE_ORDER, LEAGUE_NAME, userSeason, worldDatas, scoutCost} from './world.js?v=48';
+import {recordsOf, careerTotals} from './records.js?v=48';
+import {scoutNote} from './draftnotes.js?v=48';
 
 export const DRAFT_VERSION = 1;
 /** Rounds per league (game setting). */
@@ -25,7 +25,9 @@ export const ROSTER_CAP = {MLB: 42, NPB: 70, KBO: 70, CPBL: 90};
 export const FREE_REPORTS = 6, ASSISTANT_REPORTS = 2, MAX_REPORTS = 20, WISHLIST_MAX = 10;
 export const FOCUS_MAX = 3, FOCUS_COST = 100000;
 const AI_WEIGHT = {rebuilding: .8, balanced: .65, contender: .5};
-const GRADE = [[72, 'A'], [64, 'B'], [57, 'C'], [-Infinity, 'D']];
+// v4.3.1: grades follow the realistic class below. A ≈ star ceiling, B ≈ above-average regular,
+// C ≈ average regular, D ≈ bench, bullpen or organisational depth.
+const GRADE = [[62, 'A'], [54, 'B'], [47, 'C'], [-Infinity, 'D']];
 export const gradeOf = pot => GRADE.find(([line]) => pot >= line)[1];
 const isPitcherOnly = p => hasPitch(p) && !hasBat(p);
 const money = n => Math.round(n / 10000) * 10000;
@@ -58,13 +60,15 @@ function makeProspect(d, league, year, n, templates, taken) {
   const pitcher = random(d) < .5, t = pick(d, pitcher ? templates.p : templates.b);
   const [lo, hi] = ABILITY[src], ratings = {};
   for (const key of Object.keys(t.ratings)) ratings[key] = worldRating(league, key, lo + Math.floor(random(d) * (hi - lo + 1)));
-  const u = random(d), pot = u < .03 ? 72 + Math.floor(random(d) * 9) : u < .18 ? 64 + Math.floor(random(d) * 8) : 50 + Math.floor(random(d) * 14);
+  // Hidden potential on the league scale, like a scouting future value (50 = average regular).
+  // v4.3.1: was 50–80 (every MLB draftee showed 70+ and 3% showed 100); real classes are mostly depth.
+  const u = random(d), pot = u < .03 ? 62 + Math.floor(random(d) * 9) : u < .18 ? 54 + Math.floor(random(d) * 8) : 40 + Math.floor(random(d) * 14);
   const b = random(d), bloom = b < .2 ? 'early' : b < .8 ? 'normal' : 'late';
   const name = rookieName(d, league, taken);
-  return {id: `draft:${year}:${league}:${n}`, name: `${name}（虛構新人）`, team_id: null, league, origin: {NPB: 'JPN', KBO: 'KOR', CPBL: 'TWN'}[league] || 'INTL',
+  return {id: `draft:${year}:${league}:${n}`, name: `${name}*`, team_id: null, league, origin: {NPB: 'JPN', KBO: 'KOR', CPBL: 'TWN'}[league] || 'INTL',
     position: pitcher ? t.position : primaryPosition(t), positions: [...positionsOf(t)], role: t.role ?? null, ratings,
     birth_date: `${year - age}-07-01`, bats: t.bats || 'R', throws: t.throws || 'R', status: 'Active', simulated: true, rookieYear: year,
-    developmentPotential: worldRating(league, 'contact', pot), bloom, draftSource: src, draftYear: year, draftPot: pot};
+    developmentPotential: worldRating(league, 'contact', pot), ceilingModel: 2, bloom, draftSource: src, draftYear: year, draftPot: pot};
 }
 function templatesOf(players) {
   const b = players.filter(p => hasBat(p) && !hasPitch(p)), p = players.filter(isPitcherOnly);
@@ -76,7 +80,7 @@ const groupOf = p => isPitcherOnly(p) ? (p.role === 'SP' ? 'SP' : 'RP') : primar
 /** Builds the draft for every league. Called by startOffseason. */
 export function makeDraft(w, datas, year = w.year + 1) {
   const d = {version: DRAFT_VERSION, year, rng: (idHash(`${w.records?.seed || w.createdAt || ''}|${year}`, 'draft') || 1), leagues: {}, scouted: {}, reports: 0, paid: 0, wishlist: [], userLeague: w.userLeague, userTeam: w.teamId || null, newsDone: false};
-  const taken = new Set(LEAGUE_ORDER.flatMap(id => datas[id].players.map(p => p.name.replace(/（.*）$/, ''))));
+  const taken = new Set(LEAGUE_ORDER.flatMap(id => datas[id].players.map(p => p.name.replace(/（.*）$|\*$/, ''))));
   for (const lg of LEAGUE_ORDER) {
     const s = w.leagues[lg], data = datas[lg], teams = data.teams.map(t => t.id).filter(id => s.teams[id]);
     const rounds = DRAFT_ROUNDS[lg] || 3, size = Math.round(teams.length * rounds * CLASS_FACTOR);

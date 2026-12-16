@@ -1,7 +1,7 @@
 // DUGOUT simulation v4. Seeded randomness, browser-independent engine.
-import {STORIES,STORY_BY_ID,RARITY_WEIGHT,RARITY_LABEL,traitsOf,TRAIT_LABELS,TRAIT_HINTS} from './stories.js?v=47';
+import {STORIES,STORY_BY_ID,RARITY_WEIGHT,RARITY_LABEL,traitsOf,TRAIT_LABELS,TRAIT_HINTS} from './stories.js?v=48';
 export {STORIES,RARITY_LABEL,TRAIT_LABELS,TRAIT_HINTS};
-import {formatFor,startPlayoffs,advancePlayoffs,seriesDone,seriesGame,migratePlayoffs,playoffPicture,teamAlive} from './postseason.js?v=47';
+import {formatFor,startPlayoffs,advancePlayoffs,seriesDone,seriesGame,migratePlayoffs,playoffPicture,teamAlive} from './postseason.js?v=48';
 export const VERSION=5;
 export const SEASON_GAMES=81;
 // v2.7: more stories, shown less often (was .40).
@@ -99,6 +99,17 @@ export function ovr(p){
  return Math.round(Math.max(bat,arm));
 }
 /** Development ceiling: fixed per player, only meaningful for young players. */
+/**
+ * Replacement-rookie ceiling on the league's own 20–80 scale, read like a scouting "future value" (FV).
+ * Real draft classes are mostly organisational depth: about 45% never become more than fringe players,
+ * 30% top out as bench or bullpen arms, 16% as fringe-to-average regulars, 7% as solid regulars and
+ * about 2% carry an all-star ceiling. u and v are uniform draws in [0,1).
+ */
+export function rookieFutureValue(u,v){return Math.floor(u<.45?38+v*4:u<.75?42+v*5:u<.91?47+v*4:u<.98?51+v*6:57+v*8);}
+/** World-scale ceiling for a generated rookie: never below what he can already do. */
+export function rookieCeiling(p,league,u,v){const fv=rookieFutureValue(u,v);return Math.max(league?worldRating(league,'contact',fv):fv,Math.round(overall(p))+1+Math.floor(v*3));}
+/** v4.3.1 potential model; players generated earlier are recalibrated once when a save loads (world.js). */
+export const ROOKIE_CEILING_MODEL=2;
 export function developmentCeiling(p){return p.developmentPotential??clamp(Math.round(overall(p))+4+idHash(p.id,'pot')%9,45,80);}
 export function potential(p,s){
  const now=ovr(p),age=playerAge(s,p),room=Math.max(0,developmentCeiling(p)-overall(p));
@@ -1005,7 +1016,9 @@ function rookie(s,template,teamId,year,serial,taken,retired=null){
  // Rookie ratings are drawn on the league's own scale, then put on the world scale.
  for(const key of Object.keys(template.ratings)){const v=clamp(36+Math.floor(random(s)*17),20,80);ratings[key]=league?worldRating(league,key,v):v;}
  const id=`sim:${year}:${teamId}:${serial}`;
- return {id,name:`${name}（虛構新人）`,team_id:teamId,...(league?{league,origin:{NPB:'JPN',KBO:'KOR',CPBL:'TWN'}[league]||'INTL'}:{}),position:hasBat(template)?primaryPosition(template):template.position,positions:[...positionsOf(template)],role:template.role,ratings,birth_date:`${year-age}-07-01`,bats:template.bats||'R',throws:template.throws||'R',jersey_number:rookieNumber(s,retired?.[teamId]),status:'Active',simulated:true,rookieYear:year,developmentPotential:league?worldRating(league,'contact',56+Math.floor(random(s)*20)):56+Math.floor(random(s)*20)};
+ const p={id,name:`${name}*`,team_id:teamId,...(league?{league,origin:{NPB:'JPN',KBO:'KOR',CPBL:'TWN'}[league]||'INTL'}:{}),position:hasBat(template)?primaryPosition(template):template.position,positions:[...positionsOf(template)],role:template.role,ratings,birth_date:`${year-age}-07-01`,bats:template.bats||'R',throws:template.throws||'R',jersey_number:rookieNumber(s,retired?.[teamId]),status:'Active',simulated:true,rookieYear:year,ceilingModel:ROOKIE_CEILING_MODEL};
+ p.developmentPotential=rookieCeiling(p,league,random(s),random(s));
+ return p;
 }
 // Retired numbers (v4.1) are never handed to a new player; with none retired this draws exactly as before.
 export function rookieNumber(s,avoid){let no=String(10+Math.floor(random(s)*80));for(let i=0;avoid?.length&&avoid.includes(no)&&i<12;i++)no=String(10+Math.floor(random(s)*80));if(avoid?.includes(no))for(let n=10;n<100;n++)if(!avoid.includes(String(n))){no=String(n);break;}return no;}
@@ -1029,7 +1042,7 @@ export function advanceSeason(previous,base,opts={}){
  // Work on a clone: failures must leave the completed season intact.
  const old=structuredClone(previous),data=seasonData(base,old),year=(old.year||2026)+1;
  const changes=[],retirees=[],newcomers=[];let players=[],serial=0;
- const taken=new Set([...base.players,...data.players].map(p=>p.name.replace(/（.*）$/,'')));
+ const taken=new Set([...base.players,...data.players].map(p=>p.name.replace(/（.*）$|\*$/,'')));
  const clubName=id=>base.teams.find(t=>t.id===id).zh;
  // v4.2 draft mode: drafted players replace the retiree rookies and the two yearly rookies per club.
  const drafting=Array.isArray(opts.draftees);

@@ -27,8 +27,8 @@ test('generated rookies get league-appropriate names that are not real players',
   assert.ok(rookies.length > 0);
   const korean = '金李朴崔鄭姜趙尹張林韓吳申徐權黃';
   for (const p of rookies) {
-    const name = p.name.replace('（虛構新人）', '');
-    assert.ok(p.name.endsWith('（虛構新人）'));
+    const name = p.name.replace(/\*$/, '');
+    assert.ok(p.name.endsWith('*') && !p.name.includes('（'));
     assert.ok(korean.includes(name[0]) && name.length === 3, name);
     assert.ok(!real.has(name), name);
   }
