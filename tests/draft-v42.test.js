@@ -1,12 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import * as W from '../dist/world.js?v=47';
-import * as O from '../dist/offseason.js?v=47';
-import * as D from '../dist/draft.js?v=47';
-import * as R from '../dist/records.js?v=47';
-import {resolveEvent, advanceSeason, teamOf, makeStory, rosterFor, playerAge} from '../dist/engine.js?v=47';
-import {achievements} from '../dist/career.js?v=47';
+import * as W from '../dist/world.js?v=48';
+import * as O from '../dist/offseason.js?v=48';
+import * as D from '../dist/draft.js?v=48';
+import * as R from '../dist/records.js?v=48';
+import {resolveEvent, advanceSeason, teamOf, makeStory, rosterFor, playerAge} from '../dist/engine.js?v=48';
+import {achievements} from '../dist/career.js?v=48';
 
 const raw = id => JSON.parse(fs.readFileSync(new URL(`../dist/data/roster_${id.toLowerCase()}.json`, import.meta.url), 'utf8'));
 const bases = Object.fromEntries(W.LEAGUE_ORDER.map(id => [id, W.toWorldScale(id, raw(id))]));
@@ -16,7 +16,7 @@ function playAll(w) { for (let i = 0; i < 400 && W.userSeason(w).phase !== 'fini
 // One finished world season with an NPB user club (NPB clubs start at 68–70 players, close to the limit).
 const finished = playAll(W.makeWorld(bases, 'NPB', 'npb:t', 4242));
 const opened = O.startOffseason(finished, bases);
-const realNames = new Set(W.LEAGUE_ORDER.flatMap(id => bases[id].players.map(p => p.name.replace(/（.*）$/, ''))));
+const realNames = new Set(W.LEAGUE_ORDER.flatMap(id => bases[id].players.map(p => p.name.replace(/（.*）$|\*$/, ''))));
 const ageOf = (d, p) => d.year - Number(p.birth_date.slice(0, 4));
 
 test('draft classes: size, sources and ages, a potential distribution with a head and a tail, fictional names', () => {
@@ -33,19 +33,22 @@ test('draft classes: size, sources and ages, a potential distribution with a hea
       else if (p.draftSource === 'col') assert.ok(age === 21 || age === 22);
       else { assert.equal(p.draftSource, 'pro'); assert.ok(age === 23 || age === 24); assert.ok(D.DRAFT_SOURCE[lg].pro > 0, `${lg} has no 社會人`); }
       assert.ok(['early', 'normal', 'late'].includes(p.bloom));
-      assert.ok(p.name.endsWith('（虛構新人）') && p.simulated);
-      assert.ok(!realNames.has(p.name.replace(/（.*）$/, '')), 'never a real player name');
+      assert.ok(p.name.endsWith('*') && !p.name.includes('（') && p.simulated);
+      assert.ok(!realNames.has(p.name.replace(/（.*）$|\*$/, '')), 'never a real player name');
       assert.equal(p.rookieYear, d.year);
-      assert.ok(p.draftPot >= 50 && p.draftPot <= 80);
+      assert.ok(p.draftPot >= 40 && p.draftPot <= 70);
     }
     const hs = L.pool.filter(p => p.draftSource === 'hs').length / L.pool.length;
     assert.ok(Math.abs(hs - D.DRAFT_SOURCE[lg].hs) < .2, `${lg} 高中 share ${hs}`);
     all.push(...L.pool);
   }
-  const star = all.filter(p => p.draftPot >= 72).length / all.length, good = all.filter(p => p.draftPot >= 64 && p.draftPot < 72).length / all.length;
+  const star = all.filter(p => p.draftPot >= 62).length / all.length, good = all.filter(p => p.draftPot >= 54 && p.draftPot < 62).length / all.length;
   assert.ok(star > 0 && star < .08, `stars ${star}`);
-  assert.ok(good > .07 && good < .26, `64–71 ${good}`);
-  assert.ok(all.filter(p => p.draftPot < 64).length / all.length > .7);
+  assert.ok(good > .07 && good < .26, `54–61 ${good}`);
+  assert.ok(all.filter(p => p.draftPot < 54).length / all.length > .7);
+  // Most of a real class never becomes an average regular (league-scale 50).
+  const regular = all.filter(p => p.draftPot >= 50).length / all.length;
+  assert.ok(regular > .25 && regular < .5, `regular-or-better share ${regular}`);
   const pitchers = all.filter(p => p.ratings.stuff != null).length / all.length;
   assert.ok(pitchers > .38 && pitchers < .62, `pitchers ${pitchers}`);
 });
@@ -83,13 +86,13 @@ test('scouting reports: errors are fixed per prospect, scouting narrows them, fr
     assert.ok(r.scouted && Math.abs(r.pot - q.draftPot) <= 3 && Math.abs(r.ovr - D.prospectReport({scouted: {}}, q).ovr) <= 8);
     assert.ok(r.note.length > 4, 'a scout note');
   }
-  // Rare misreads: an "A" whose real potential is under 60, a "D" who is really 68+. Possible, but rare.
+  // Rare misreads: an "A" whose real potential is under 50, a "D" who is really 58+. Possible, but rare.
   const fake = (i, pot) => ({...p, id: `draft:test:${i}`, draftPot: pot});
-  const n = 4000, overA = Array.from({length: n}, (_, i) => D.prospectReport({scouted: {}}, fake(i, 59))).filter(r => r.grade === 'A').length;
-  const underD = Array.from({length: n}, (_, i) => D.prospectReport({scouted: {}}, fake(i, 68))).filter(r => r.grade === 'D').length;
-  assert.ok(overA > 0 && overA / n < .04, `A but 59: ${overA}`);
-  assert.ok(underD > 0 && underD / n < .04, `D but 68: ${underD}`);
-  assert.equal(Array.from({length: n}, (_, i) => fake(i, 59)).filter(q => D.prospectReport({scouted: {[q.id]: true}}, q).grade === 'A').length, 0, 'a scout never misses that badly');
+  const n = 4000, overA = Array.from({length: n}, (_, i) => D.prospectReport({scouted: {}}, fake(i, 49))).filter(r => r.grade === 'A').length;
+  const underD = Array.from({length: n}, (_, i) => D.prospectReport({scouted: {}}, fake(i, 58))).filter(r => r.grade === 'D').length;
+  assert.ok(overA > 0 && overA / n < .04, `A but 49: ${overA}`);
+  assert.ok(underD > 0 && underD / n < .04, `D but 58: ${underD}`);
+  assert.equal(Array.from({length: n}, (_, i) => fake(i, 49)).filter(q => D.prospectReport({scouted: {[q.id]: true}}, q).grade === 'A').length, 0, 'a scout never misses that badly');
 });
 
 test('picks: AI clubs never take a drafted player; the user can pick, ask the assistant, or finish from the wishlist', () => {

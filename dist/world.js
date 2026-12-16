@@ -1,8 +1,8 @@
 // World mode: MLB, NPB, KBO and CPBL run side by side in one save, on one rating scale.
 // Each league keeps its own season state (schedule, standings, playoffs); the user
 // manages one club and the other two leagues are fully simulated by the AI.
-import {recordsOf, observeDay, emptyRecords, syncHonors} from './records.js?v=47';
-import {makeSeason, nextDay, seasonData, migrateSeason, standings, overall, ovr, primaryPosition, hasBat, hasPitch, teamOf, addNews, VERSION, LEAGUE_SCALE, worldRating, salaryOf} from './engine.js?v=47';
+import {recordsOf, observeDay, emptyRecords, syncHonors} from './records.js?v=48';
+import {makeSeason, nextDay, seasonData, migrateSeason, standings, overall, ovr, primaryPosition, hasBat, hasPitch, teamOf, addNews, VERSION, LEAGUE_SCALE, worldRating, salaryOf, rookieCeiling, ROOKIE_CEILING_MODEL} from './engine.js?v=48';
 
 export const WORLD_VERSION = 1;
 export const WORLD_KEY = 'dugout.world.v1';
@@ -115,6 +115,39 @@ export function packWorld(w, bases) {
   }
   return JSON.stringify({...w, leagues});
 }
+// v4.3.1: generated players were tagged「（虛構新人）」or「（補強球員）」after the name, which broke
+// narrow layouts. They now carry a trailing *. Rewrite every stored string (pool names, draft classes,
+// news, records, event history) so old saves read the same as new ones.
+const LEGACY_TAG = /（(?:虛構新人|補強球員)）/g;
+function retagGenerated(x) {
+  if (typeof x === 'string') return x.includes('（') ? x.replace(LEGACY_TAG, '*') : x;
+  if (x && typeof x === 'object') for (const k of Object.keys(x)) x[k] = retagGenerated(x[k]);
+  return x;
+}
+// v4.3.1: older potentials were drawn far too high. Applied once per player (ceilingModel marks it).
+// Replacement rookies (sim:) are redrawn from their id; draftees (draft:) move down 10 points on their
+// league scale, matching the new draft class (50–80 became 40–70), never below current ability.
+const DRAFT_POT_SHIFT = 10;
+function recalibratePotential(parsed) {
+  const draftee = (p, lg) => {
+    const spread = (LEAGUE_SCALE[lg] || LEAGUE_SCALE.MLB).spread;
+    if (p.developmentPotential != null) p.developmentPotential = Math.max(Math.round(p.developmentPotential - DRAFT_POT_SHIFT * spread), Math.round(overall(p)));
+    if (p.draftPot != null) p.draftPot -= DRAFT_POT_SHIFT;
+  };
+  for (const [lg, s] of Object.entries(parsed.leagues || {})) for (const p of s?.playerPool || []) {
+    if (p.ceilingModel >= ROOKIE_CEILING_MODEL) continue;
+    const id = String(p.id), league = p.league || lg;
+    if (id.startsWith('sim:')) p.developmentPotential = rookieCeiling(p, league, idHash(id + ':fv'), idHash(id + ':fv2'));
+    else if (id.startsWith('draft:')) draftee(p, league);
+    else continue;
+    p.ceilingModel = ROOKIE_CEILING_MODEL;
+  }
+  // A draft that is still open in the saved offseason.
+  for (const [lg, L] of Object.entries(parsed.offseason?.draft?.leagues || {})) for (const p of L?.pool || []) {
+    if (p.ceilingModel >= ROOKIE_CEILING_MODEL) continue;
+    draftee(p, p.league || lg); p.ceilingModel = ROOKIE_CEILING_MODEL;
+  }
+}
 function unpackPools(parsed, bases) {
   const index = baseIndex(bases);
   for (const s of Object.values(parsed.leagues || {})) for (const p of s?.playerPool || []) {
@@ -215,6 +248,8 @@ export function restoreWorld(parsed, bases) {
   // v2.0 added KBO: older saves get a KBO season that catches up with the user's league.
   for (const id of LEAGUE_ORDER) if (!parsed.leagues?.[id] && bases[id]) addLeague(parsed, bases, id);
   unpackPools(parsed, bases);
+  retagGenerated(parsed);
+  recalibratePotential(parsed);
   for (const id of LEAGUE_ORDER) {
     const s = parsed.leagues?.[id];
     if (!s || !Array.isArray(s.schedule) || !s.teams || !s.condition || !['regular', 'playoffs', 'finished'].includes(s.phase)) throw new Error('存檔格式不符');

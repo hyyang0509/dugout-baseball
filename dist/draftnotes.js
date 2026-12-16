@@ -1,5 +1,5 @@
 // DUGOUT v4.2: one-line scout notes for draft prospects (fiction; chosen from position and ratings).
-import {idHash, hasBat, hasPitch} from './engine.js?v=47';
+import {idHash, hasBat, hasPitch} from './engine.js?v=48';
 
 const PITCH = {
   stuff: {hi: ['直球尾勁好，球速還有上升空間', '速球壓得住打者，三振能力突出', '球威是同年齡層前段班'], lo: ['球速普通，要靠變化球過活', '直球缺乏壓迫感']},

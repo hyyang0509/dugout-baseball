@@ -1,11 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import * as W from '../dist/world.js?v=47';
-import * as O from '../dist/offseason.js?v=47';
-import * as I from '../dist/intl.js?v=47';
-import {resolveEvent, simulateGame} from '../dist/engine.js?v=47';
-import {achievements, careerOf} from '../dist/career.js?v=47';
+import * as W from '../dist/world.js?v=48';
+import * as O from '../dist/offseason.js?v=48';
+import * as I from '../dist/intl.js?v=48';
+import {resolveEvent, simulateGame} from '../dist/engine.js?v=48';
+import {achievements, careerOf} from '../dist/career.js?v=48';
 
 const raw = id => JSON.parse(fs.readFileSync(new URL(`../dist/data/roster_${id.toLowerCase()}.json`, import.meta.url), 'utf8'));
 const bases = Object.fromEntries(W.LEAGUE_ORDER.map(id => [id, W.toWorldScale(id, raw(id))]));

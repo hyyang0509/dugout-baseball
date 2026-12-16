@@ -248,3 +248,10 @@
 - 紀錄存在 records.intl = {asia:[], exhibitions:[]}（intlOf 為舊存檔補上），各保留最近 40 年。每年只打一次（同年已有就略過）；休賽季中才升級的存檔，該年不辦亞洲大賽。
 - 紀錄室新增「國際賽」分頁：亞洲大賽（可選年份：名次、預賽戰績、每場逐局比分、MVP、歷屆冠軍）與交流賽（本隊每年三場、聯盟對戰表）。
 
+## v4.3.1 虛構球員標記與新秀潛力
+
+- 名字：draft.js makeProspect、engine.js rookie、offseason.js depthPlayer 產生的球員名字後加 *（不再加全形括號標記）。去重與名字連結的 regex 都是 /（.*）$|\*$/。資訊卡依 id 前綴（sim:／draft:）寫「虛構新人（遊戲生成）」，其他 simulated 球員寫「虛構球員（遊戲生成）」。
+- 選秀潛力 draftPot（聯盟尺度）：3% 62–70、15% 54–61、82% 40–53；GRADE A 62／B 54／C 47。新產生的候選人帶 ceilingModel:2。
+- engine.js rookieFutureValue／rookieCeiling（補位新人，v4.2 起世界存檔已不產生）：45% 38–41、30% 42–46、16% 47–50、7% 51–56、2% 57–64，換成世界尺度且不低於目前 overall＋1～3。
+- world.js restoreWorld：unpackPools 之後先 retagGenerated（整個存檔字串中的舊標記換成 *），再 recalibratePotential：playerPool 中沒有 ceilingModel 的 sim: 依 id 雜湊重抽、draft: 的 developmentPotential 減 10×聯盟 spread（不低於目前 overall）；offseason.draft 各聯盟 pool 的 draftPot 減 10、developmentPotential 同上。處理後設 ceilingModel:2，所以只做一次。
+
