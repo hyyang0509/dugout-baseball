@@ -30,7 +30,7 @@ v4.2 起每個休賽季各聯盟辦選秀：候選人全部是虛構新人，看
 | dist/records.js | 紀錄室：本遊戲生涯成績、年度獎項、隊史／聯盟紀錄、里程碑、退休背號、名人堂（v4.1） |
 | dist/draft.js、dist/draftnotes.js | 選秀、球探報告與評語、新秀排名、重點培育（v4.2） |
 | dist/art.js | 守備配置圖（內建 SVG） |
-| dist/img/ | 5 張 AI 生成寫實照片（無人臉、無真實商標），畫面上標示 AI 生成示意圖 |
+| dist/img/ | 10 張 AI 生成寫實照片（無人臉、無真實商標），畫面上標示 AI 生成示意圖 |
 | dist/styles.css | 手機、桌面、亮暗色 |
 | dist/data/roster_mlb.json | MLB 初始名單與估計評級 |
 | dist/leagues.js | 聯盟資料載入與獨立存檔鍵 |

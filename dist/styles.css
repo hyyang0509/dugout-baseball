@@ -335,11 +335,12 @@ html[data-theme=dark]{--art-board:#0a2a20;--art-dim:#2f5a49}
 :root .photo-bg.photo-stadium{background-image:linear-gradient(180deg,rgba(7,32,26,.94) 0%,rgba(7,32,26,.72) 42%,rgba(7,32,26,.2) 100%),url(img/stadium-night.webp);background-position:center 70%}
 :root .photo-bg.photo-dugout{background-image:linear-gradient(90deg,rgba(7,32,26,.96) 0%,rgba(7,32,26,.8) 38%,rgba(7,32,26,.25) 100%),url(img/dugout.webp);background-position:center 55%}
 :root .photo-bg.photo-champion{background-image:linear-gradient(90deg,rgba(7,32,26,.95) 0%,rgba(7,32,26,.7) 40%,rgba(7,32,26,.15) 100%),url(img/champion.webp);background-position:center 18%}
+:root .photo-bg.photo-playoffs{background-image:linear-gradient(90deg,rgba(7,32,26,.92) 0%,rgba(7,32,26,.6) 40%,rgba(7,32,26,.1) 100%),url(img/playoffs.webp);background-position:center 62%}
 .photo-note{position:absolute;right:10px;bottom:8px;z-index:2;font-size:10px;line-height:1;letter-spacing:.5px;color:rgba(255,255,255,.62);text-shadow:0 1px 2px rgba(0,0,0,.6);pointer-events:none}
 .photo-banner{position:relative;margin:0 0 20px;border-radius:10px;overflow:hidden;line-height:0;border:1px solid var(--line);background:#07201a}
 .photo-banner img{display:block;width:100%;height:210px;object-fit:cover;object-position:center 62%}
 .photo-banner figcaption{position:absolute;right:10px;bottom:8px;font-size:10px;line-height:1;letter-spacing:.5px;color:rgba(255,255,255,.78);text-shadow:0 1px 2px rgba(0,0,0,.7)}
-@media(max-width:640px){.photo-banner{margin-bottom:16px;border-radius:8px}.photo-banner img{height:130px}:root .photo-bg.photo-dugout,:root .photo-bg.photo-champion{background-image:linear-gradient(90deg,rgba(7,32,26,.88) 0%,rgba(7,32,26,.55) 60%,rgba(7,32,26,.15) 100%),var(--hero-img);background-position:62% 55%}:root .photo-bg.photo-dugout{--hero-img:url(img/dugout.webp)}:root .photo-bg.photo-champion{--hero-img:url(img/champion.webp)}}
+@media(max-width:640px){.photo-banner{margin-bottom:16px;border-radius:8px}.photo-banner img{height:130px}:root .photo-bg.photo-dugout,:root .photo-bg.photo-champion,:root .photo-bg.photo-playoffs{background-image:linear-gradient(90deg,rgba(7,32,26,.88) 0%,rgba(7,32,26,.55) 60%,rgba(7,32,26,.15) 100%),var(--hero-img);background-position:62% 55%}:root .photo-bg.photo-dugout{--hero-img:url(img/dugout.webp)}:root .photo-bg.photo-champion{--hero-img:url(img/champion.webp)}:root .photo-bg.photo-playoffs{--hero-img:url(img/playoffs.webp)}}
 
 /* v3.1 best lineup */
 .best-lineup-body{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:22px;align-items:start}

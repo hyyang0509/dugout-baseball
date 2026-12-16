@@ -96,8 +96,8 @@
 
 ## v3.0 寫實照片
 
-- dist/img/ 有 5 張 AI 生成照片（stadium-night、dugout、champion、offseason、office），1600px 寬 WebP。由擁有者用 Gemini 生成；照片不可出現清楚人臉、真實隊徽、可辨識的真實球場或文字。
-- app.js：photoBanner(name,alt) 產生辦公室、休賽季的橫幅（figcaption 標示 AI 生成示意圖）；開始畫面 .welcome-intro 與首頁 .season-hero 以 .photo-bg + .photo-stadium/.photo-dugout/.photo-champion 當背景，內含 .photo-note 標示。賽季結束時首頁改用 photo-champion。
+- dist/img/ 有 10 張 AI 生成照片（stadium-night、dugout、champion、offseason、office；v4.3.3 加 playoffs、draft、international、trophy-room、clubhouse），1600×884 WebP，每張小於 200KB。由擁有者用 Gemini 生成；照片不可出現清楚人臉、真實隊徽、可辨識的真實球場或文字。
+- app.js：photoBanner(name,alt) 產生辦公室、休賽季的橫幅（figcaption 標示 AI 生成示意圖）；開始畫面 .welcome-intro 與首頁 .season-hero 以 .photo-bg + .photo-stadium/.photo-dugout/.photo-champion 當背景，內含 .photo-note 標示。賽季結束時首頁改用 photo-champion，季後賽期間（phase==='playoffs'）改用 photo-playoffs。v4.3.3 起 photoBanner(name,alt,pos) 可帶 object-position，橫幅也用在選秀分頁（draft）、紀錄室國際賽（international）、GM 生涯（trophy-room）與名單與打線（clubhouse）。查資料的頁面（球員庫、戰績、新聞）刻意不放照片。
 - CSS 背景規則用 `:root .photo-bg.photo-x` 提高優先順序，才能蓋過主題的 `html[data-theme=dark] .season-hero{background:…}`。
 - 事件視窗不再有插圖；art.js 只剩 defenseDiagram／shortName。stories.js 模板的 scene 欄位已無作用，保留以免動到 139 個模板。
 - tests/art.test.js 檢查照片存在、小於 200KB、有被使用，且每個照片位置都有 AI 生成標示。
