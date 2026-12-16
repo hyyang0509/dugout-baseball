@@ -10,6 +10,8 @@
 ## 存檔與引擎
 
 - KEY：dugout.save.v1；engine VERSION=5。
+- v2.8 起存檔經 dist/storage.js 寫入：IndexedDB（資料庫 dugout、store saves，同一個 KEY）存 {format:'gzip', data, savedAt}；IndexedDB 失敗才寫 localStorage（另存 KEY.at 時間）。讀取時兩邊取 savedAt 較新者；IndexedDB 有紀錄但解不開且沒有 localStorage 備份時丟出錯誤，不當成沒有存檔。localStorage 舊檔只在 IndexedDB 寫入並讀回比對一致後才刪除。app 的 save() 同步打包（packWorld）、背景寫入，失敗時 saveError 會更新右上角狀態。
+- 董事會難度存在使用者聯盟 season 的 s.difficulty（advanceSeason 會延續），規則在 front.js 的 DIFFICULTIES；沒有 difficulty 的舊存檔是 easy（起始 60、門檻 25、倍率 1，與 v2.7 相同）。困難／地獄於期中評估時以 midReview 先套用一半的增減（board.midDelta），季末 reviewSeason 扣掉已套用的部分；季中解職時 board.result.midSeason=true，firedPending(s) 為真時 app 禁止模擬，直到 takeJob 或重新開始。
 - year/career/playerPool/offseason 保存年度演化；讀取時先 seasonData(base,save)，再 migrateSeason。
 - advanceSeason 克隆舊存檔後演化。重新開局必須使用獨立的 baseData 初始名單。
 - 世界存檔用 world.packWorld 寫入：playerPool 中與原始快照相同的靜態欄位（STATIC_KEYS：來源網址、原文姓名、資料來源、投打、背號等）不寫入，restoreWorld 一開始以 unpackPools 依球員 id 從目前 bases 補回。新增會在比賽中改變的欄位時，不可放進 STATIC_KEYS。非使用者聯盟 trimAI 時清掉 s.offseason（年度變化清單只給使用者聯盟看）。

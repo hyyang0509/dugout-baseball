@@ -329,3 +329,13 @@ html[data-theme=dark]{--art-board:#0a2a20;--art-dim:#2f5a49}
 .pdb-count{margin:0 0 8px}
 .pdb-more{margin:14px auto 0;display:block}
 .pdb-table td,.pdb-table th{padding-inline:10px}.pdb-table .player-name{min-width:0;display:block;width:100%}.pdb-table td:first-child,.pdb-table th:first-child{text-align:left;width:auto}.pdb-table td:nth-child(2),.pdb-table th:nth-child(2){text-align:center;min-width:0}.pdb-table .player-name small .league-tag{font-size:9px}
+/* v2.8 save backup buttons and difficulty picker */
+.save-buttons{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.file-btn{cursor:pointer}
+.difficulty-picker{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:10px 0 4px}
+.difficulty-option{text-align:left;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--paper);color:var(--ink);cursor:pointer;font:inherit;display:flex;flex-direction:column;gap:2px}
+.difficulty-option strong{font-size:15px}
+.difficulty-option small{color:var(--muted);font-size:12px;line-height:1.35}
+.difficulty-option.selected{border-color:var(--lime);box-shadow:0 0 0 2px var(--lime) inset}
+.difficulty-chip{font-size:12px;margin-left:6px}
+@media(max-width:640px){.difficulty-picker{grid-template-columns:repeat(2,minmax(0,1fr))}}

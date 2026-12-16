@@ -1,8 +1,8 @@
 // DUGOUT GM layer: the field manager, board goals and job security, GM reputation titles, and fan / pundit buzz.
 // It hooks into the engine (HOOKS) so a season keeps running even if this module is not loaded (tests, AI leagues).
 import {HOOKS, rosterFor, hasBat, hasPitch, ovr, potential, playerAge, payroll, teamStrategy, standings, seasonGames, idHash,
-  moneyScale, clamp, addNews, homeAttendance, normOffer, tradeDeadline, salaryOf, optimizeLineup} from './engine.js?v=29';
-import {teamReport, tradeImpact} from './gm.js?v=29';
+  moneyScale, clamp, addNews, homeAttendance, normOffer, tradeDeadline, salaryOf, optimizeLineup} from './engine.js?v=30';
+import {teamReport, tradeImpact} from './gm.js?v=30';
 
 const club = (data, id) => data.teams.find(t => t.id === id);
 const seasonYear = s => s.year || 2026;
@@ -155,11 +155,40 @@ function makeGoals(s, data) {
   return {goals: goals.map((g, i) => ({...g, id: `${g.type}${i}`})), strategy, expectedRank: rank};
 }
 /** The board for this team and season. Confidence carries over within the same club. */
+// ======================= Difficulty =======================
+// pos / neg scale the season's confidence swing when it is up / down. mid: hard modes also
+// review at mid-season, and a GM whose confidence falls below mid is fired on the spot.
+// Saves from before v2.8 have no difficulty and play as 'easy', which is the old rule set.
+export const DIFFICULTIES = [
+  {id: 'easy', label: '輕鬆', start: 60, newJob: 55, fire: 25, pos: 1, neg: 1, mid: null, desc: '原本的規則：只要不是整季崩盤，就不太會被開除。'},
+  {id: 'normal', label: '標準', start: 55, newJob: 50, fire: 30, pos: .9, neg: 1.3, mid: null, desc: '連續兩季沒達標就危險了。'},
+  {id: 'hard', label: '困難', start: 45, newJob: 45, fire: 32, pos: .8, neg: 1.6, mid: 20, desc: '季中也會考核，信任度跌破 20 當場解職；爛一季就可能走人。'},
+  {id: 'legend', label: '地獄', start: 42, newJob: 42, fire: 35, pos: .7, neg: 2, mid: 25, desc: '董事會毫無耐心：考核要接近及格，季中跌破 25 就走人。'},
+];
+const DIFF = Object.fromEntries(DIFFICULTIES.map((d, i) => [d.id, {...d, rank: i}]));
+export const difficultyOf = s => DIFF[s?.difficulty] || DIFF.easy;
+/** Whether the difficulty can change now: lowering always; raising only before the season's first game. */
+export function difficultyCheck(s, id) {
+  const to = DIFF[id], from = difficultyOf(s);
+  if (!to) return {ok: false, reason: '沒有這個難度。'};
+  if (to.rank <= from.rank) return {ok: true};
+  if (s.phase === 'regular' && s.day === 0) return {ok: true};
+  return {ok: false, reason: '提高難度只能在球季開打前（第 1 場之前）調整。'};
+}
+export function setDifficulty(s, id) {
+  const c = difficultyCheck(s, id); if (!c.ok) throw new Error(c.reason);
+  s.difficulty = id;
+  // The season is remembered at the easiest level it was played on.
+  if (s.board) s.board.diffLow = DIFF[s.board.diffLow]?.rank < DIFF[id].rank ? s.board.diffLow : id;
+  return s;
+}
+const swing = (d, raw) => raw >= 0 ? raw * d.pos : raw * d.neg;
+
 export function boardOf(s, data) {
   const prev = s.board;
   if (!prev || prev.year !== seasonYear(s) || prev.teamId !== s.teamId) {
     const same = prev?.teamId === s.teamId;
-    s.board = {year: seasonYear(s), teamId: s.teamId, confidence: same ? prev.confidence : 60, startCash: s.finance[s.teamId].cash, ...makeGoals(s, data), result: null, midNoted: false};
+    s.board = {year: seasonYear(s), teamId: s.teamId, confidence: same ? prev.confidence : difficultyOf(s).start, startCash: s.finance[s.teamId].cash, ...makeGoals(s, data), result: null, midNoted: false, diffLow: difficultyOf(s).id};
   }
   return s.board;
 }
@@ -182,8 +211,9 @@ export function goalProgress(s, data, g) {
 export function boardStatus(s, data) {
   const b = boardOf(s, data), goals = b.goals.map(g => ({...g, ...goalProgress(s, data, g)}));
   const grade = Math.round(goals.reduce((a, g) => a + g.weight * Math.min(1, g.score), 0));
-  const mood = b.confidence >= 75 ? '非常信任' : b.confidence >= 55 ? '支持' : b.confidence >= 35 ? '觀望' : b.confidence >= 25 ? '不滿' : '準備換人';
-  return {board: b, goals, grade, mood};
+  const d = difficultyOf(s), fire = d.fire;
+  const mood = b.confidence >= 75 ? '非常信任' : b.confidence >= 55 ? '支持' : b.confidence >= fire + 10 ? '觀望' : b.confidence >= fire ? '不滿' : '準備換人';
+  return {board: b, goals, grade, mood, difficulty: d};
 }
 function titleBoardMod(s, strategy) {
   return (s.gm?.titles || []).reduce((a, t) => {const d = TITLE[t.id]; if (!d?.board) return a; if (d.boardIf) return a + (strategy === d.boardIf ? d.board : (d.boardElse || 0)); return a + d.board;}, 0);
@@ -193,13 +223,14 @@ export function reviewSeason(s, data) {
   const st = boardStatus(s, data), b = st.board;
   if (b.result) return b.result;
   const fans = (s.fans?.sentiment ?? 50) - 50, mods = titleBoardMod(s, b.strategy);
-  const delta = Math.round((st.grade - 60) * .6 + fans * .15 + mods);
+  // The mid-season review (hard modes) already applied part of this season's swing.
+  const d = difficultyOf(s), delta = Math.round(swing(d, (st.grade - 60) * .6 + fans * .15) + mods - (b.midDelta || 0));
   b.confidence = clamp(b.confidence + delta, 0, 100);
-  const fired = b.confidence < 25;
+  const fired = b.confidence < d.fire;
   const g = gmOf(s), t = s.teams[s.teamId];
   g.career.seasons++; if (s.champion === s.teamId) g.career.champions++; if (fired) g.career.fired++;
   for (const k of Object.keys(blankCounters())) g.career[k] = (g.career[k] || 0) + (g.season[k] || 0);
-  g.history.unshift({year: seasonYear(s), teamId: s.teamId, team: club(data, s.teamId).zh, w: t.w, l: t.l, grade: st.grade, confidence: b.confidence, champion: s.champion === s.teamId, fired, titles: (g.titles || []).map(x => TITLE[x.id]?.label).filter(Boolean)});
+  g.history.unshift({year: seasonYear(s), teamId: s.teamId, team: club(data, s.teamId).zh, w: t.w, l: t.l, grade: st.grade, confidence: b.confidence, champion: s.champion === s.teamId, fired, difficulty: DIFF[b.diffLow]?.label || d.label, titles: (g.titles || []).map(x => TITLE[x.id]?.label).filter(Boolean)});
   b.result = {grade: st.grade, delta, fired, confidence: b.confidence, handled: !fired};
   refreshTitles(s, data);
   addNews(s, {category: 'decision', teamIds: [s.teamId], title: fired ? '董事會決定解除 GM 職務' : `董事會年度考核：${st.grade} 分`, text: fired ? `本季目標達成度 ${st.grade} 分，董事會信任度跌到 ${b.confidence}。球團決定換人。` : `目標達成度 ${st.grade} 分，董事會信任度 ${delta >= 0 ? '+' : ''}${delta}，目前 ${b.confidence}（${st.mood}）。`});
@@ -217,7 +248,7 @@ export function takeJob(w, s, data, teamId) {
   const oldTeam = s.teamId;
   w.teamId = teamId; s.teamId = teamId; s.manualLineup = false; s.manager = null;
   s.board.result.handled = true;
-  s.board = {year: seasonYear(s), teamId, confidence: 55, startCash: s.finance[teamId].cash, ...makeGoals(s, data), result: {handled: true, grade: null, newJob: true}, midNoted: true};
+  s.board = {year: seasonYear(s), teamId, confidence: difficultyOf(s).newJob, diffLow: difficultyOf(s).id, startCash: s.finance[teamId].cash, ...makeGoals(s, data), result: {handled: true, grade: null, newJob: true}, midNoted: true};
   s.fans = {sentiment: 50, posts: [], seq: s.fans?.seq || 0};
   if (s.gm) s.gm.titles = (s.gm.titles || []).filter(t => t.id === 'champion');
   addNews(s, {category: 'decision', teamIds: [teamId, oldTeam], title: `新東家：接任${club(data, teamId).zh} GM`, text: `離開${club(data, oldTeam).zh}後，${club(data, teamId).zh} 邀請你接掌球團。新的董事會目標會在下個球季公布。`});
@@ -299,11 +330,28 @@ function daily(s, data, results) {
   const b = s.board;
   if (s.phase === 'regular' && !b.midNoted && s.day >= Math.floor(seasonGames(s) / 2)) {
     b.midNoted = true; const st = boardStatus(s, data);
-    addNews(s, {category: 'decision', teamIds: [s.teamId], title: `董事會期中評估：目前 ${st.grade} 分`, text: `${st.goals.map(x => `${x.label}：${x.now}`).join('；')}。董事會態度：${st.mood}。`});
+    if (st.difficulty.mid != null && !b.result) midReview(s, data, st);
+    else addNews(s, {category: 'decision', teamIds: [s.teamId], title: `董事會期中評估：目前 ${st.grade} 分`, text: `${st.goals.map(x => `${x.label}：${x.now}`).join('；')}。董事會態度：${st.mood}。`});
   }
   refreshTitles(s, data);
   if (s.phase === 'finished') { if (s.champion === s.teamId) fanReact(s, data, 'champion', {}, 15); reviewSeason(s, data); }
 }
+/** Hard modes: half of the season's swing lands at mid-season, and a collapse costs the job now. */
+function midReview(s, data, st) {
+  const b = st.board, d = st.difficulty, fans = (s.fans?.sentiment ?? 50) - 50;
+  b.midDelta = Math.round(swing(d, (st.grade - 60) * .3 + fans * .08));
+  b.confidence = clamp(b.confidence + b.midDelta, 0, 100);
+  const fired = b.confidence < d.mid, mood = boardStatus(s, data).mood, t = s.teams[s.teamId];
+  addNews(s, {category: 'decision', teamIds: [s.teamId], title: fired ? '董事會季中解除 GM 職務' : `董事會期中評估：目前 ${st.grade} 分`,
+    text: fired ? `球季過半只拿到 ${st.grade} 分，信任度跌到 ${b.confidence}（低於 ${d.mid}）。董事會等不到季末，立即換人。` : `${st.goals.map(x => `${x.label}：${x.now}`).join('；')}。信任度 ${b.midDelta >= 0 ? '+' : ''}${b.midDelta}，目前 ${b.confidence}（${mood}）。`});
+  if (!fired) return;
+  const g = gmOf(s); g.career.fired++;
+  g.history.unshift({year: seasonYear(s), teamId: s.teamId, team: club(data, s.teamId).zh, w: t.w, l: t.l, grade: st.grade, confidence: b.confidence, champion: false, fired: true, midSeason: true, difficulty: DIFF[b.diffLow]?.label || d.label, titles: (g.titles || []).map(x => TITLE[x.id]?.label).filter(Boolean)});
+  b.result = {grade: st.grade, delta: b.midDelta, fired: true, confidence: b.confidence, handled: false, midSeason: true};
+  fanReact(s, data, 'fired', {grade: st.grade}, 0);
+}
+/** True while the GM has been fired and has not yet picked a new club. */
+export const firedPending = s => !!(s?.board?.result?.fired && !s.board.result.handled);
 function beforeTrade(s, data, input) {
   const o = normOffer(input), mine = (o.fromTeam || s.teamId) === s.teamId, other = mine ? o.targetTeam : o.fromTeam;
   if (!mine && other !== s.teamId && o.targetTeam !== s.teamId) return;
