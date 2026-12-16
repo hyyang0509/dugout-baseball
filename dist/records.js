@@ -3,9 +3,9 @@
 // Everything counts from the first season this save recorded (2027 for new worlds); real players'
 // careers before 2027 are not in the data. Awards and Hall of Fame votes are game simulations.
 // Pure functions on the world object; the screens live in app.js.
-import {hasBat, hasPitch, primaryPosition, teamOf, addNews, clamp, idHash, playerAge} from './engine.js?v=49';
-import {batWar, pitWar, warContext, batLine, pitchLine} from './stats.js?v=49';
-import {MLB_DIVISION, NPB_LEAGUE} from './postseason.js?v=49';
+import {hasBat, hasPitch, primaryPosition, teamOf, addNews, clamp, idHash, playerAge} from './engine.js?v=50';
+import {batWar, pitWar, warContext, batLine, pitchLine} from './stats.js?v=50';
+import {MLB_DIVISION, NPB_LEAGUE} from './postseason.js?v=50';
 
 export const RECORDS_VERSION = 1;
 // Season rows store counting stats as arrays in this order (smaller saves).

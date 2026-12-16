@@ -14,7 +14,7 @@ test('defense diagram labels all nine positions and escapes names', () => {
 
 test('realistic photos exist, stay small, and are labelled as AI-generated wherever they appear', () => {
   const app = fs.readFileSync(new URL('../dist/app.js', import.meta.url), 'utf8'), css = fs.readFileSync(new URL('../dist/styles.css', import.meta.url), 'utf8');
-  for (const name of ['stadium-night', 'dugout', 'champion', 'offseason', 'office']) {
+  for (const name of ['stadium-night', 'dugout', 'champion', 'offseason', 'office', 'playoffs', 'draft', 'international', 'trophy-room', 'clubhouse']) {
     const file = new URL(`../dist/img/${name}.webp`, import.meta.url);
     assert.ok(fs.statSync(file).size < 200_000, name);
     assert.ok(app.includes(`'${name}'`) || css.includes(`img/${name}.webp`), `${name} is used`);

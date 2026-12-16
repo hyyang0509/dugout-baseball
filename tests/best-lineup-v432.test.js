@@ -1,9 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import * as W from '../dist/world.js?v=49';
-import {rosterFor, hasBat, positionsOf, batValue, autoLineup, assignFielding, FIELD_POSITIONS} from '../dist/engine.js?v=49';
-import {bestLineup, spotValue} from '../dist/gm.js?v=49';
+import * as W from '../dist/world.js?v=50';
+import {rosterFor, hasBat, positionsOf, batValue, autoLineup, assignFielding, FIELD_POSITIONS} from '../dist/engine.js?v=50';
+import {bestLineup, spotValue} from '../dist/gm.js?v=50';
 
 const raw = id => JSON.parse(fs.readFileSync(new URL(`../dist/data/roster_${id.toLowerCase()}.json`, import.meta.url), 'utf8'));
 const bases = Object.fromEntries(W.LEAGUE_ORDER.map(id => [id, W.toWorldScale(id, raw(id))]));
