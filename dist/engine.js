@@ -1,7 +1,7 @@
 // DUGOUT simulation v4. Seeded randomness, browser-independent engine.
-import {STORIES,STORY_BY_ID,RARITY_WEIGHT,RARITY_LABEL,traitsOf,TRAIT_LABELS,TRAIT_HINTS} from './stories.js?v=48';
+import {STORIES,STORY_BY_ID,RARITY_WEIGHT,RARITY_LABEL,traitsOf,TRAIT_LABELS,TRAIT_HINTS} from './stories.js?v=49';
 export {STORIES,RARITY_LABEL,TRAIT_LABELS,TRAIT_HINTS};
-import {formatFor,startPlayoffs,advancePlayoffs,seriesDone,seriesGame,migratePlayoffs,playoffPicture,teamAlive} from './postseason.js?v=48';
+import {formatFor,startPlayoffs,advancePlayoffs,seriesDone,seriesGame,migratePlayoffs,playoffPicture,teamAlive} from './postseason.js?v=49';
 export const VERSION=5;
 export const SEASON_GAMES=81;
 // v2.7: more stories, shown less often (was .40).
@@ -119,6 +119,9 @@ export function assignFielding(ids,data,preferred={},scores={},opts={}){
  const byId=Object.fromEntries(data.players.map(p=>[p.id,p]));
  const can=(id,pos)=>positionsOf(byId[id]).includes(pos)||(opts.emergency&&pos!=='C'&&hasBat(byId[id]));
  const fitScore=(id,pos)=>(scores[id]??batValue(byId[id]))-(pos==='DH'||pos===primaryPosition(byId[id])?0:positionsOf(byId[id]).includes(pos)?3:12);
+ // Without manager preferences, take the best legal assignment outright (hitting plus fielding at each spot).
+ if(!Object.keys(preferred).length){const pool=ids.map(id=>byId[id]).filter(p=>p&&hasBat(p)),v=p=>scores[p.id]??batValue(p);
+  const best=(!opts.emergency&&bestNine(pool,v))||(!opts.strict&&bestNine(pool,v,true));if(best&&best.ids.length===Math.min(9,ids.length))return best.at;}
  const assigned={};
  const slots=[...FIELD_POSITIONS].sort((a,b)=>ids.filter(id=>can(id,a)).length-ids.filter(id=>can(id,b)).length);
  function place(pos,seen){
@@ -155,9 +158,33 @@ export function optimizeLineup(s,data,teamId){
  s.teams[teamId].lineup=ids;s.teams[teamId].fielding=assignFielding(ids,data);return ids;
 }
 /** Best nine. `bias(p)` lets a manager's style tilt the choice (e.g. favour speed or power). */
+/**
+ * The nine hitters whose combined value is highest when each plays a position he can field
+ * (hitting plus fielding, weighted like the overall rating; DH as hitting minus 2).
+ * Exact search over which positions are filled (2^9 states), so a better player is never
+ * left on the bench just to cover a spot. Null when the healthy roster cannot cover all nine
+ * (with emergency, only when there is no catcher or fewer than nine hitters).
+ */
+function bestNine(pool,val,emergency=false){
+ const P=FIELD_POSITIONS,full=(1<<P.length)-1,NEG=-Infinity;
+ // emergency: anyone but a catcher may cover a spot he does not list, at a 12-point penalty (as assignFielding does).
+ const fit=pool.map(p=>{const v=val(p),pos=positionsOf(p);return P.map(x=>{const listed=pos.includes(x);if(!listed&&!(emergency&&x!=='C'))return null;const w=OVR_DEF_WEIGHT[x]??.15;return (x==='DH'?v-2:v*(1-w)+(defenseAt(p,x)??45)*w)-(listed?0:12);});});
+ let best=new Float64Array(full+1).fill(NEG);best[0]=0;const picks=[];
+ for(let i=0;i<pool.length;i++){
+  const next=Float64Array.from(best),pick=new Int8Array(full+1).fill(-1);
+  for(let m=0;m<full;m++){if(best[m]===NEG)continue;
+   for(let k=0;k<P.length;k++){const f=fit[i][k];if(f==null||m&(1<<k))continue;const t=m|(1<<k),v=best[m]+f;if(v>next[t]+1e-9){next[t]=v;pick[t]=k;}}}
+  picks.push(pick);best=next;
+ }
+ if(best[full]===NEG)return null;
+ const out=[],at={};for(let i=pool.length-1,m=full;i>=0&&m;i--){const k=picks[i][m];if(k>=0){out.push(pool[i].id);at[pool[i].id]=P[k];m^=1<<k;}}
+ return {ids:out,at};
+}
 export function autoLineup(roster,condition={},bias=null){
  const val=p=>lineupValue(p,condition[p.id])+(bias?bias(p):0);
  const pool=roster.filter(p=>hasBat(p)&&!(condition[p.id]?.injury>0)).sort((a,b)=>val(b)-val(a));
+ const nine=(bestNine(pool,val)||bestNine(pool,val,true))?.ids;
+ if(nine){const byId=Object.fromEntries(pool.map(p=>[p.id,p]));return nine.sort((a,b)=>val(byId[b])-val(byId[a]));}
  const data={players:pool},byId=Object.fromEntries(pool.map(p=>[p.id,p]));
  const scores=Object.fromEntries(pool.map(p=>[p.id,val(p)]));
  const assignments=assignFielding(pool.map(p=>p.id),data,{},scores);

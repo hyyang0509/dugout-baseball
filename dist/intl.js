@@ -4,9 +4,9 @@
 // so standings, player stats, energy, injuries, form and contracts of the real leagues never change.
 // Ratings are already on one world scale (world.js toWorldScale), so clubs of different leagues
 // meet as they are. Pure functions on the world object; the screens live in app.js.
-import {simulateGame, teamOf, hasPitch, pitchValue, idHash, random, addNews, clamp, LEAGUE_PAY} from './engine.js?v=48';
-import {LEAGUE_ORDER, LEAGUE_NAME, LEAGUE_SHORT, userSeason} from './world.js?v=48';
-import {recordsOf} from './records.js?v=48';
+import {simulateGame, teamOf, hasPitch, pitchValue, idHash, random, addNews, clamp, LEAGUE_PAY} from './engine.js?v=49';
+import {LEAGUE_ORDER, LEAGUE_NAME, LEAGUE_SHORT, userSeason} from './world.js?v=49';
+import {recordsOf} from './records.js?v=49';
 
 export const ASIA_LEAGUES = ['NPB', 'KBO', 'CPBL'];
 export const ASIA_NAME = '亞洲職棒大賽';
