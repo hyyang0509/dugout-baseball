@@ -1,17 +1,17 @@
 // v4.1 calibration (not part of npm test): plays a world for N seasons with no user input and prints,
 // per year, the compressed save size, Hall of Fame classes per league and Sawamura vacancies.
-// Usage: node tools/sim-records.mjs [seasons=15] [league=CPBL] [seed=7]
+// Usage: node tools/sim-records.mjs [seasons=15] [league=CPBL] [seed=7] [half|full]
 import fs from 'node:fs';
 import zlib from 'node:zlib';
-import * as W from '../dist/world.js?v=47';
-import * as O from '../dist/offseason.js?v=47';
-import {resolveEvent} from '../dist/engine.js?v=47';
-import {hofMembers, hofCandidates} from '../dist/records.js?v=47';
+import * as W from '../dist/world.js?v=51';
+import * as O from '../dist/offseason.js?v=51';
+import {resolveEvent} from '../dist/engine.js?v=51';
+import {hofMembers, hofCandidates} from '../dist/records.js?v=51';
 
-const [N = 15, league = 'CPBL', seed = 7] = process.argv.slice(2).map((v, i) => i === 1 ? v : Number(v));
+const [N = 15, league = "CPBL", seed = 7, seasonMode = "half"] = process.argv.slice(2).map((v, i) => i === 1 || i === 3 ? v : Number(v));
 const raw = id => JSON.parse(fs.readFileSync(new URL(`../dist/data/roster_${id.toLowerCase()}.json`, import.meta.url), 'utf8'));
 const bases = Object.fromEntries(W.LEAGUE_ORDER.map(id => [id, W.toWorldScale(id, raw(id))]));
-let w = W.makeWorld(bases, league, bases[league].teams[0].id, seed);
+let w = W.makeWorld(bases, league, bases[league].teams[0].id, seed, {seasonMode});
 const t0 = Date.now();
 for (let y = 0; y < N; y++) {
   for (let i = 0; i < 400 && W.userSeason(w).phase !== 'finished'; i++) {

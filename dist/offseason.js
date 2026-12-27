@@ -1,10 +1,10 @@
 // World offseason: expiring contracts, a cross-league free-agent market, foreign-player
 // quotas, then the usual aging/retirement/rookie rollover for every league.
-import {advanceSeason, idHash, contractAsk, releaseCheck, releasePlayer, salaryFor, overall, hasBat, hasPitch, teamOf, random, addNews, salaryOf, marketSalary, LEAGUE_PAY, teamStrategy, playerAge, positionsOf, worldRating, payroll, luxuryLine, luxuryTax, moneyScale, LUXURY_MARGIN} from './engine.js?v=50';
-import {hallOfFameVote, recordRetirements, compactRecords, syncHonors, recordsOf} from './records.js?v=50';
-import {LEAGUE_ORDER, LEAGUE_NAME, HOME_LEAGUE, isForeign, userSeason, worldDatas, finishWorld, ensureContracts, trimAI} from './world.js?v=50';
-import {playAsiaSeries, playExhibitions, intlOf} from './intl.js?v=50';
-import {openDraft, autoDraft, draftees as draftList, recordDraft, ROSTER_CAP, focusCost, isProspect} from './draft.js?v=50';
+import {advanceSeason, gamesFor, idHash, contractAsk, releaseCheck, releasePlayer, salaryFor, overall, hasBat, hasPitch, teamOf, random, addNews, salaryOf, marketSalary, LEAGUE_PAY, teamStrategy, playerAge, positionsOf, worldRating, payroll, luxuryLine, luxuryTax, moneyScale, LUXURY_MARGIN} from './engine.js?v=51';
+import {hallOfFameVote, recordRetirements, compactRecords, syncHonors, recordsOf} from './records.js?v=51';
+import {LEAGUE_ORDER, LEAGUE_NAME, HOME_LEAGUE, isForeign, userSeason, worldDatas, finishWorld, ensureContracts, trimAI} from './world.js?v=51';
+import {playAsiaSeries, playExhibitions, intlOf} from './intl.js?v=51';
+import {openDraft, autoDraft, draftees as draftList, recordDraft, ROSTER_CAP, focusCost, isProspect} from './draft.js?v=51';
 
 // How attractive a league is to a free agent, on top of the money.
 // v2.0: gaps narrowed so more players cross leagues.
@@ -440,7 +440,7 @@ export function completeOffseason(previous, bases, opts = {}) {
     s.playerPool = pools[id];
     s.ownership = {};
     if (id === w.userLeague) s.focusPlayers = focus;
-    const next = advanceSeason(s, bases[id], drafted ? {retiredNumbers, draftees: drafted[id].map(x => x.player), settle: settleRosters(id, bases[id], w.teamId, contracts[id], salaries[id], settled)} : {retiredNumbers});
+    const next = advanceSeason(s, bases[id], drafted ? {retiredNumbers, draftees: drafted[id].map(x => x.player), settle: settleRosters(id, bases[id], w.teamId, contracts[id], salaries[id], settled), games: gamesFor(id, w.seasonMode)} : {retiredNumbers, games: gamesFor(id, w.seasonMode)});
     for (const r of next.offseason?.retirees || []) retiredPlayers.push({...r, league: id});
     next.contracts = contracts[id];
     next.salaries = salaries[id];

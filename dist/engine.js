@@ -1,7 +1,7 @@
 // DUGOUT simulation v4. Seeded randomness, browser-independent engine.
-import {STORIES,STORY_BY_ID,RARITY_WEIGHT,RARITY_LABEL,traitsOf,TRAIT_LABELS,TRAIT_HINTS} from './stories.js?v=50';
+import {STORIES,STORY_BY_ID,RARITY_WEIGHT,RARITY_LABEL,traitsOf,TRAIT_LABELS,TRAIT_HINTS} from './stories.js?v=51';
 export {STORIES,RARITY_LABEL,TRAIT_LABELS,TRAIT_HINTS};
-import {formatFor,startPlayoffs,advancePlayoffs,seriesDone,seriesGame,migratePlayoffs,playoffPicture,teamAlive} from './postseason.js?v=50';
+import {formatFor,startPlayoffs,advancePlayoffs,seriesDone,seriesGame,migratePlayoffs,playoffPicture,teamAlive} from './postseason.js?v=51';
 export const VERSION=5;
 export const SEASON_GAMES=81;
 // v2.7: more stories, shown less often (was .40).
@@ -9,6 +9,18 @@ export const EVENT_RATE=.25;
 // Days before the same story can come back; legendary ones at most once a season.
 export const STORY_COOLDOWN={common:20,uncommon:35,legendary:999};
 export const seasonGames=s=>s.schedule.length;
+// v4.4 season length. SEASON_GAMES is the half season every rate below was tuned on; a full season is each league's real length.
+export const REAL_GAMES={MLB:162,NPB:143,KBO:144,CPBL:120};
+export const SEASON_MODES={full:'完整球季',half:'半季'};
+export const gamesFor=(league,mode)=>mode==='full'?REAL_GAMES[league]||SEASON_GAMES:SEASON_GAMES;
+/** 1 in a half season, 81/162 in a full MLB one: keeps per-season totals (gate income, club events) at the tuned level. */
+export const gameShare=s=>Math.min(1,SEASON_GAMES/seasonGames(s));
+// Injuries are set in weeks. A season is about 26 weeks whatever its number of games.
+const SEASON_WEEKS=26,SEASON_ENDING=999;
+export const weekGames=s=>seasonGames(s)/SEASON_WEEKS;
+export const isSeasonEnding=c=>(c?.injury||0)>=500;
+/** Time left on the injured list, for display. */
+export function injuryText(s,c){const n=c?.injury||0;if(!n)return '';if(isSeasonEnding(c))return '整季報銷';const w=n/weekGames(s);return w<1?`${n} 日`:`約 ${Math.round(w)} 週`;}
 export const tradeDeadline=s=>Math.floor(seasonGames(s)*.76);
 export const clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
 export function random(s){let x=s.rng|0;x^=x<<13;x^=x>>>17;x^=x<<5;s.rng=x>>>0;return s.rng/4294967296;}
@@ -16,8 +28,9 @@ export const hasBat=p=>p.ratings.contact!=null;
 export const hasPitch=p=>p.ratings.stuff!=null;
 export const batValue=p=>(p.ratings.contact||50)*.35+(p.ratings.power||50)*.35+(p.ratings.eye||50)*.2+(p.ratings.speed||50)*.1;
 export const pitchValue=p=>(p.ratings.stuff||50)*.4+(p.ratings.control||50)*.3+(p.ratings.movement||50)*.3;
-export function makeSchedule(ids){
- if(ids.length!==30)return smallLeagueSchedule(ids);
+export function makeSchedule(ids,length=SEASON_GAMES){
+ // The original 30-team layout only reaches 87 days; other lengths use the general round robin.
+ if(ids.length!==30||length!==SEASON_GAMES)return roundRobinSchedule(ids,length);
  const ring=[...ids],rounds=[];
  for(let day=0;day<ids.length-1;day++){
   const games=[];for(let i=0;i<ring.length/2;i++){let a=ring[i],b=ring[ring.length-1-i];games.push(day%2?[a,b]:[b,a]);}
@@ -37,17 +50,18 @@ export function makeSchedule(ids){
  for(let i=1;i<path.length;i++){const a=path[i-1],b=path[i];if(a!==dummy&&b!==dummy)directions.set([a,b].sort((x,y)=>x-y).join(':'),[ids[a],ids[b]]);}
  return [...base,...extra.map(day=>day.map(([a,b])=>directions.get([index.get(a),index.get(b)].sort((x,y)=>x-y).join(':'))))];
 }
-// Round robin for smaller leagues, with Euler orientation balancing home/away.
-function smallLeagueSchedule(ids){
+// Round robin of any length, with Euler orientation balancing home/away.
+function roundRobinSchedule(ids,length){
  if(ids.length<4||ids.length%2||new Set(ids).size!==ids.length)throw new Error('聯盟需有至少四支且偶數支不同球隊。');
  const ring=[...ids],rounds=[];
  for(let d=0;d<ids.length-1;d++){rounds.push(Array.from({length:ids.length/2},(_,i)=>[ring[i],ring.at(-1-i)]));ring.splice(1,0,ring.pop());}
- const days=Array.from({length:SEASON_GAMES},(_,i)=>rounds[i%rounds.length].map(pair=>[...pair]));
+ const days=Array.from({length},(_,i)=>rounds[i%rounds.length].map(pair=>[...pair]));
  const n=ids.length,adj=Array.from({length:n+1},()=>[]),edges=[],index=new Map(ids.map((id,i)=>[id,i]));
  function add(a,b,pair){const id=edges.length;edges.push({a,b,pair,used:false});adj[a].push(id);adj[b].push(id);}
  for(const day of days)for(const pair of day)add(index.get(pair[0]),index.get(pair[1]),pair);
- for(let i=0;i<n;i++)add(i,n,null);
- const stack=[{v:n}],tour=[];
+ // Odd lengths need a dummy vertex to make every degree even; even lengths already are, and split home/away exactly.
+ if(length%2)for(let i=0;i<n;i++)add(i,n,null);
+ const stack=[{v:length%2?n:0}],tour=[];
  while(stack.length){const v=stack.at(-1).v;while(adj[v].length&&edges[adj[v].at(-1)].used)adj[v].pop();if(!adj[v].length)tour.push(stack.pop());else{const id=adj[v].pop(),e=edges[id];e.used=true;stack.push({v:e.a===v?e.b:e.a,edge:id});}}
  tour.reverse();for(let i=1;i<tour.length;i++){const e=edges[tour[i].edge];if(e.pair)e.pair.splice(0,2,ids[tour[i-1].v],ids[tour[i].v]);}
  return days;
@@ -192,12 +206,12 @@ export function autoLineup(roster,condition={},bias=null){
 }
 // New games open in 2027 with the end-of-2026 rosters. Saves without a year were 2026 saves (see migrateSeason).
 export const START_YEAR=2027;
-export function makeSeason(data,teamId,seed=Date.now()){
+export function makeSeason(data,teamId,seed=Date.now(),games=SEASON_GAMES){
  const teams={};const condition={};
  for(const p of data.players)condition[p.id]={energy:100,injury:0,form:0,formDays:0};
  for(const t of data.teams){const roster=data.players.filter(p=>p.team_id===t.id);const pitchers=roster.filter(hasPitch).sort((a,b)=>(b.role==='SP')-(a.role==='SP')||pitchValue(b)-pitchValue(a));
  teams[t.id]={w:0,l:0,rs:0,ra:0,lineup:autoLineup(roster),rotation:pitchers.slice(0,5).map(p=>p.id)};}
- return migrateSeason({league:data.league||'MLB',...(data.world?{world:true}:{}),version:VERSION,dataVersion:data.generated_at,year:START_YEAR,teamId,rng:(seed>>>0)||1234567,day:0,phase:'regular',schedule:makeSchedule(data.teams.map(t=>t.id)),teams,condition,batting:{},pitching:{},history:[],lastGame:null,event:null,eventLog:[],playoffs:null,champion:null,createdAt:new Date().toISOString()},data);
+ return migrateSeason({league:data.league||'MLB',...(data.world?{world:true}:{}),version:VERSION,dataVersion:data.generated_at,year:START_YEAR,teamId,rng:(seed>>>0)||1234567,day:0,phase:'regular',schedule:makeSchedule(data.teams.map(t=>t.id),games),teams,condition,batting:{},pitching:{},history:[],lastGame:null,event:null,eventLog:[],playoffs:null,champion:null,createdAt:new Date().toISOString()},data);
 }
 function batting(s,id){return s.batting[id]??=( {g:0,pa:0,ab:0,h:0,d:0,t:0,hr:0,rbi:0,bb:0,k:0,r:0,sf:0});}
 function pitching(s,id){return s.pitching[id]??=({g:0,gs:0,w:0,l:0,sv:0,hld:0,bs:0,qs:0,outs:0,h:0,r:0,er:0,hr:0,bb:0,k:0,pitches:0});}
@@ -239,7 +253,10 @@ export function setPosition(s,data,teamId,id,pos){
 }
 export function chooseStarter(s,data,teamId,preferred=null){
  const roster=rosterFor(s,data,teamId).filter(p=>hasPitch(p)&&!s.condition[p.id].injury);
- const rotation=s.teams[teamId].rotation;
+ let rotation=s.teams[teamId].rotation;
+ // Spot starters (v4.4): the best healthy arms fill in while rotation members are hurt; s.teams keeps the real five.
+ const up=rotation.filter(id=>roster.some(p=>p.id===id));
+ if(up.length<5)rotation=[...up,...roster.filter(p=>!up.includes(p.id)).sort((a,b)=>(b.role==='SP')-(a.role==='SP')||pitchValue(b)-pitchValue(a)).slice(0,5-up.length).map(p=>p.id)];
  if(preferred&&roster.some(p=>p.id===preferred))return preferred;
  // A real rotation: whoever started longest ago goes next, if rested enough. Without this
  // the four best starters recovered to full first and the fifth starter never pitched.
@@ -395,7 +412,56 @@ const halvesOrder=s=>usesHalves(s)&&s.halves?{first:halfStandings(s,'first').map
 /** Who is in if the postseason started today: {seeds, notes, groups}. Second half champion is unknown before the half starts. */
 export function currentPicture(s){if(s.playoffs)return {seeds:s.playoffs.seeds,notes:s.playoffs.notes||{},groups:s.playoffs.groups};const h=halvesOrder(s);return playoffPicture(postseasonFormat(s),standings(s).map(([id])=>id),h&&{first:h.first,second:h.second||h.first});}
 export {seriesGame,seriesDone};
-function recover(s,data){const focus=s.focusPlayers?.length?new Set(s.focusPlayers):null;for(const p of data.players){const c=s.condition[p.id];c.energy=clamp(c.energy+(hasPitch(p)?18:c.lastPlayed===s.day-1?5:16)*(focus?.has(p.id)?.95:1),0,100);if(c.injury)c.injury--;if(c.formDays>0){c.formDays--;if(!c.formDays)c.form=0;}}}
+function recover(s,data){const focus=s.focusPlayers?.length?new Set(s.focusPlayers):null;for(const p of data.players){const c=s.condition[p.id];c.energy=clamp(c.energy+(hasPitch(p)?18:c.lastPlayed===s.day-1?5:16)*(focus?.has(p.id)?.95:1),0,100);if(c.injury){c.injury--;if(!c.injury)delete c.injuryName;}if(c.formDays>0){c.formDays--;if(!c.formDays)c.form=0;}}}
+// ---- v4.4 injuries from playing. Every club, AI or user, rolls after each game for everyone who appeared.
+// Tuned to about ten per club and season (tests/injuries-v44.test.js); the chance per game scales with the season length.
+export const INJURY_RATE=.0075;
+const INJURY_GRADES=[{id:'minor',share:.66,weeks:[1,2]},{id:'moderate',share:.27,weeks:[4,8]},{id:'season',share:.07}];
+const INJURY_NAMES={
+ bat:{minor:['腿後肌緊繃','手腕挫傷','背部緊繃','腳踝扭傷'],moderate:['腿後肌拉傷','腹斜肌拉傷','手指骨折','膝蓋韌帶扭傷'],season:['膝蓋十字韌帶撕裂','阿基里斯腱斷裂','肩膀脫臼']},
+ pit:{minor:['前臂緊繃','肩膀疲勞','手指水泡','背部緊繃'],moderate:['手肘發炎','肩膀發炎','腹斜肌拉傷','旋轉肌拉傷'],season:['手肘韌帶撕裂','肩膀旋轉肌撕裂']}};
+const POSITION_RISK={C:1.5,CF:1.15,SS:1.1,DH:.6};
+/** Relative injury risk of one appearance: position or workload, age and fatigue. */
+export function injuryRisk(s,p,{pos=null,pitches=null,starter=false}={}){
+ const age=playerAge(s,p),energy=s.condition[p.id].energy;
+ const load=pitches!=null?(starter?1.5+Math.max(0,pitches-70)*.03:.7+Math.max(0,pitches-20)*.03):POSITION_RISK[pos]??1;
+ const years=1+Math.max(0,age-29)*.07-(age<=24?.15:0);
+ // Pitchers always end tired, so their line is lower than the fielders'.
+ const line=pitches!=null?25:55,tired=1+Math.max(0,line-energy)*.03;
+ return load*years*tired;
+}
+/** The club can still field a legal nine with a bench and a staff without this player. */
+function canLose(s,data,teamId,id){
+ const left=rosterFor(s,data,teamId).filter(p=>p.id!==id&&!s.condition[p.id].injury),bats=left.filter(hasBat);
+ return bats.length>=10&&left.filter(hasPitch).length>=8&&!!assignFielding(bats.map(p=>p.id),data);
+}
+function rollInjuries(s,data,games){
+ // Own seeded stream (mulberry32). random() is a plain xorshift: after a tiny draw, which is what an injury is, its
+ // next draws are tiny too, and that skewed the injury grades badly.
+ s.injuryRng??=idHash(String(s.rng),'injury');
+ const roll=()=>{s.injuryRng=(s.injuryRng+0x6D2B79F5)>>>0;let x=s.injuryRng;x=Math.imul(x^x>>>15,x|1);x^=x+Math.imul(x^x>>>7,x|61);return ((x^x>>>14)>>>0)/4294967296;};
+ const byId=new Map(data.players.map(p=>[p.id,p])),rate=INJURY_RATE*gameShare(s),mine=[];
+ for(const g of games)for(let side=0;side<2;side++){
+  const teamId=side?g.home:g.away,fielding=s.teams[teamId].fielding||{},arms=g.pitchers.filter(x=>teamOf(s,byId.get(x.id))===teamId);
+  const seen=[...arms.map((x,i)=>({id:x.id,kind:'pit',pitches:x.pitches,starter:i===0})),...g.lineups[side].filter(id=>!arms.some(x=>x.id===id)).map(id=>({id,kind:'bat',pos:fielding[id]}))];
+  for(const x of seen){
+   const p=byId.get(x.id),c=s.condition[x.id];if(roll()>=rate*injuryRisk(s,p,x)||c.injury)continue;
+   let u=roll();const grade=INJURY_GRADES.find(k=>(u-=k.share)<0)||INJURY_GRADES[0],names=INJURY_NAMES[x.kind][grade.id];
+   const name=names[Math.floor(roll()*names.length)],weeks=grade.weeks?grade.weeks[0]+roll()*(grade.weeks[1]-grade.weeks[0]):0;
+   if(!canLose(s,data,teamId,x.id)){c.energy=clamp(c.energy-25,0,100);continue;}
+   c.injury=grade.weeks?Math.max(1,Math.round(weeks*weekGames(s))):SEASON_ENDING;c.injuryName=name;
+   const out=injuryText(s,c),hurt={p,teamId,grade:grade.id,title:`${p.name} 受傷：${name}`,text:grade.id==='season'?`${p.name} 在比賽中受傷，診斷為${name}，本季確定報銷，下一季才能歸隊（遊戲模擬）。`:`${p.name} 在比賽中受傷，診斷為${name}，預計休養${out}（遊戲模擬）。`};
+   if(teamId===s.teamId)mine.push(hurt);
+   else if(grade.id==='season')addNews(s,{category:'injury',teamIds:[teamId],playerIds:[p.id],title:hurt.title,text:hurt.text});
+  }
+ }
+ // The user's worst new injury (moderate or longer) stops the day; the rest are news only.
+ const rank=x=>x.grade==='season'?2:x.grade==='moderate'?1:0,big=!s.aiOnly&&!s.event&&s.phase!=='finished'&&!userSeasonOver(s)?[...mine].sort((a,b)=>rank(b)-rank(a))[0]:null;
+ for(const x of mine){
+  if(x===big&&rank(x)){s.event={type:'injury',teamId:x.teamId,player:x.p.id,participants:[x.p.id],grade:x.grade,title:x.title,text:x.text+'健康球員會自動遞補，也可以到自由球員市場補人。',choices:['安排治療與復健']};publishEvent(s,s.event);}
+  else addNews(s,{category:'injury',teamIds:[x.teamId],playerIds:[x.p.id],title:x.title,text:x.text});
+ }
+}
 export function findTradeProposal(s,data,fromTeam,opponent){
  if(s.phase!=='regular'||s.day>=tradeDeadline(s))return null;
  const userLocked=fromTeam===s.teamId?userLocks(s,data):[];
@@ -488,19 +554,20 @@ export function nextDay(s,data,options={}){
   advancePlayoffs(po);
   if(po.champion){s.champion=po.champion;s.phase='finished';}
  }
+ rollInjuries(s,data,results);
  settleDay(s,data,results);
  const own=results.find(g=>g.away===s.teamId||g.home===s.teamId);if(own)s.lastGame=own;
  if(!s.aiOnly)for(const fn of HOOKS.daily)fn(s,data,results);
  s.history.unshift(...results.map(({batters,pitchers,lineups,...rest})=>rest));s.history=s.history.slice(0,180);
  if(s.phase!=='finished'){
   // Once the user's club is out, the rest of the postseason plays without club events.
-  if(!s.aiOnly&&!userSeasonOver(s)){
+  if(!s.aiOnly&&!s.event&&!userSeasonOver(s)){
   for(const p of rosterFor(s,data,s.teamId)){if(!s.condition[p.id].formDays&&random(s)<.025){s.condition[p.id].form=random(s)<.5?-1:1;s.condition[p.id].formDays=3+Math.floor(random(s)*3);}}
   const due=dueStory(s,data);
   if(due){s.event=due;publishEvent(s,due);}
-  else if(random(s)<EVENT_RATE){makeEvent(s,data);if(s.event)publishEvent(s,s.event);}
+  else if(random(s)<EVENT_RATE*gameShare(s)){makeEvent(s,data);if(s.event)publishEvent(s,s.event);}
   }
-  if(random(s)<.55){const clubs=data.teams.filter(t=>t.id!==s.teamId),id=clubs[Math.floor(random(s)*clubs.length)].id;const r=random(s);const e=storyEvent(s,data,id,r<.25?'injury':r<.85?'clubhouse':'offfield');if(e?.type==='clubhouse'||e?.type==='offfield'&&e.options){const available=e.options.map((o,i)=>i).filter(i=>eventChoiceStatus(s,data,e,i).ok),choice=available[Math.floor(random(s)*available.length)];applyClubhouseChoice(s,data,e,choice);e.text+=` 球團處理：${e.choices[choice]}。${e.options[choice].description}`;}publishEvent(s,e);}
+  if(random(s)<.55*gameShare(s)){const clubs=data.teams.filter(t=>t.id!==s.teamId),id=clubs[Math.floor(random(s)*clubs.length)].id;const r=random(s);const e=storyEvent(s,data,id,r<.25?'injury':r<.85?'clubhouse':'offfield');if(e?.type==='clubhouse'||e?.type==='offfield'&&e.options){const available=e.options.map((o,i)=>i).filter(i=>eventChoiceStatus(s,data,e,i).ok),choice=available[Math.floor(random(s)*available.length)];applyClubhouseChoice(s,data,e,choice);e.text+=` 球團處理：${e.choices[choice]}。${e.options[choice].description}`;}publishEvent(s,e);}
  }
  // Deadline market (v4.0): in the last 20 days before the deadline, contenders buy from rebuilding clubs.
  if(s.phase==='regular'){const left=tradeDeadline(s)-s.day;if(left>0&&left<=AI_DEADLINE_WINDOW&&random(s)<AI_DEADLINE_RATE)aiDeadlineTrade(s,data);}
@@ -580,7 +647,7 @@ export function migrateSeason(s,data){
 function settleDay(s,data,games){
  const date=s.day;const byTeam=new Map();for(const g of games){byTeam.set(g.away,{g,home:false});byTeam.set(g.home,{g,home:true});}
  for(const t of data.teams){const f=s.finance[t.id],match=byTeam.get(t.id);const wage=date<=seasonGames(s)?dailySalary(s,data,t.id):0;let income=0,cost=0,attendance=0;
-  if(match){const standing=s.teams[t.id],win=standing.w/(standing.w+standing.l||1);attendance=match.home?Math.round(homeAttendance(fanWinPct(standing),f.ticketPrice)*(t.id===s.teamId&&s.fans?1+clamp((s.fans.sentiment-50)/250,-.2,.2):1)):0;const m=moneyScale(s);income=Math.round((150000+attendance*(f.ticketPrice+12))*m);cost=Math.round((match.home?180000:75000)*m);}
+  if(match){const standing=s.teams[t.id],win=standing.w/(standing.w+standing.l||1);attendance=match.home?Math.round(homeAttendance(fanWinPct(standing),f.ticketPrice)*(t.id===s.teamId&&s.fans?1+clamp((s.fans.sentiment-50)/250,-.2,.2):1)):0;const m=moneyScale(s)*(match.g.postseason?1:gameShare(s));income=Math.round((150000+attendance*(f.ticketPrice+12))*m);cost=Math.round((match.home?180000:75000)*m);}
   f.cash+=income-wage-cost;f.income+=income;f.salaryCost+=wage;f.operatingCost+=cost;if(attendance){f.homeGames=(f.homeGames||0)+1;f.attendanceTotal=(f.attendanceTotal||0)+attendance;}
   f.ledger.unshift({day:date,type:'operations',label:match?(match.home?'主場賽事':'客場賽事'):'休賽日',income,salary:wage,cost,attendance,net:income-wage-cost});f.ledger=f.ledger.slice(0,90);
  }
@@ -591,7 +658,7 @@ export const STADIUM_CAPACITY=45000,CONCESSION_PER_FAN=12;
 export function homeAttendance(win,price){const w=clamp(Number.isFinite(win)?win:.5,0,1),base=24000+w*16000,elasticity=40+w*20;return Math.round(clamp(base*Math.exp(-(price-35)/elasticity),3000,STADIUM_CAPACITY));}
 // Fans judge the club on a smoothed record (10-10 prior) so one early loss does not empty the stadium.
 export function fanWinPct(t){return ((t?.w||0)+10)/((t?.w||0)+(t?.l||0)+20);}
-export function gateEstimate(s,teamId,price){const fans=homeAttendance(fanWinPct(s.teams[teamId]),price);return {attendance:fans,gate:Math.round(fans*(price+CONCESSION_PER_FAN)*moneyScale(s))};}
+export function gateEstimate(s,teamId,price){const fans=homeAttendance(fanWinPct(s.teams[teamId]),price);return {attendance:fans,gate:Math.round(fans*(price+CONCESSION_PER_FAN)*moneyScale(s)*(s.phase==='regular'?gameShare(s):1))};}
 export function setTicketPrice(s,teamId,price){if(!Number.isInteger(price)||price<15||price>80)throw new Error('票價需介於 US$15–80。');s.finance[teamId].ticketPrice=price;}
 // ---- Front-office strategies: each AI club values players differently.
 export const STRATEGY_LABEL={contender:'爭冠',rebuilding:'重建',balanced:'觀望'};
@@ -985,7 +1052,7 @@ function storyContext(s,data,teamId){
  const roster=rosterFor(s,data,teamId).filter(p=>!s.condition[p.id].injury);
  let streak=0;for(const g of s.history){if(g.away!==teamId&&g.home!==teamId)continue;const won=g.winner===teamId;if(!streak)streak=won?1:-1;else if(won===(streak>0))streak+=won?1:-1;else break;}
  const club=s.teams[teamId];
- return {league:data.league||s.league||'MLB',roster,streak,rank:standings(s).findIndex(([id])=>id===teamId)+1,teams:data.teams.length,day:s.day,games:club.w+club.l,cash:s.finance[teamId]?.cash||0,morale:club.morale??50,flags:s.storyFlags||{},
+ return {league:data.league||s.league||'MLB',roster,streak,rank:standings(s).findIndex(([id])=>id===teamId)+1,teams:data.teams.length,day:Math.round(s.day*gameShare(s)),games:club.w+club.l,cash:s.finance[teamId]?.cash||0,morale:club.morale??50,flags:s.storyFlags||{},
   random:()=>random(s),pick:list=>list&&list.length?list[Math.floor(random(s)*list.length)]:null,name:id=>data.players.find(p=>p.id===id)?.name||'球員',
   traits:p=>playerTraits(s,p),age:p=>playerAge(s,p),form:p=>s.condition[p.id]?.form||0,energy:p=>s.condition[p.id]?.energy??100};
 }
@@ -1060,7 +1127,7 @@ function growthBonus(old,grow,p,age,deltas,{focus,boost}){
  const cap=p.developmentPotential,grind=traitsOf(p,age).includes('grinder')?.1:0;
  const bump=n=>{for(let i=0;i<n;i++){const ks=Object.keys(p.ratings).filter(k=>p.ratings[k]<cap&&p.ratings[k]<80);if(!ks.length)return;const k=ks[Math.floor(random(grow)*ks.length)];p.ratings[k]++;deltas[k]=(deltas[k]||0)+1;}};
  const b=old.batting?.[p.id],pt=old.pitching?.[p.id];
- if(((b?.pa||0)>=200||(pt?.outs||0)>=150)&&random(grow)<.7+grind)bump(1);
+ if(((b?.pa||0)*gameShare(old)>=200||(pt?.outs||0)*gameShare(old)>=150)&&random(grow)<.7+grind)bump(1);
  if(focus&&random(grow)<.6+grind)bump(1+Math.floor(random(grow)*2));
  if(boost)bump(1);
 }
@@ -1111,7 +1178,7 @@ export function advanceSeason(previous,base,opts={}){
    const next=rookie(old,template,t.id,year,++serial,taken,opts.retiredNumbers);pool.push(next);players.push(next);newcomers.push({id:next.id,name:next.name,teamId:t.id,age:year-Number(next.birth_date.slice(0,4)),position:positionsOf(next).join('/')});
   }
  }
- const nextData={...base,players},next=makeSeason(nextData,old.teamId,old.rng);
+ const nextData={...base,players},next=makeSeason(nextData,old.teamId,old.rng,opts.games??Math.max(SEASON_GAMES,seasonGames(old)));
  next.year=year;next.playerPool=players;next.createdAt=previous.createdAt;if(old.assistant)next.assistant={...old.assistant,hiredDay:0};for(const k of ['gm','board','fans','manager','userUntouchables','focusPlayers'])if(old[k])next[k]=old[k];
  const ranked=standings(old),rank=ranked.findIndex(([id])=>id===old.teamId)+1;
  const leaders=Object.entries(old.batting).filter(([id])=>data.players.some(p=>p.id===id)).sort((a,b)=>b[1].hr-a[1].hr).slice(0,5).map(([id,stats])=>({id,name:data.players.find(p=>p.id===id).name,hr:stats.hr,avg:stats.ab?Number((stats.h/stats.ab).toFixed(3)):0}));

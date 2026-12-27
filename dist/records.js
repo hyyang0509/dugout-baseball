@@ -3,9 +3,9 @@
 // Everything counts from the first season this save recorded (2027 for new worlds); real players'
 // careers before 2027 are not in the data. Awards and Hall of Fame votes are game simulations.
 // Pure functions on the world object; the screens live in app.js.
-import {hasBat, hasPitch, primaryPosition, teamOf, addNews, clamp, idHash, playerAge} from './engine.js?v=50';
-import {batWar, pitWar, warContext, batLine, pitchLine} from './stats.js?v=50';
-import {MLB_DIVISION, NPB_LEAGUE} from './postseason.js?v=50';
+import {hasBat, hasPitch, primaryPosition, teamOf, addNews, clamp, idHash, playerAge, SEASON_GAMES, seasonGames, gameShare} from './engine.js?v=51';
+import {batWar, pitWar, warContext, batLine, pitchLine} from './stats.js?v=51';
+import {MLB_DIVISION, NPB_LEAGUE} from './postseason.js?v=51';
 
 export const RECORDS_VERSION = 1;
 // Season rows store counting stats as arrays in this order (smaller saves).
@@ -59,6 +59,8 @@ const PITCHER_NAME = {MLB: '賽揚獎', NPB: '澤村賞'};
 const MAIN_AWARDS = ['mvp', 'pitcher', 'roy'];
 // Sawamura Award line on the 81-game season: wins scaled from 8 (143 games) after simulation; nobody qualifying means no award.
 export const SAWAMURA = {gs: 12, w: 5, era: 2.8};
+/** The same line for this season's length (about 22 starts and 9 wins over 143 games). */
+export const sawamuraLine = s => ({gs: Math.ceil(SAWAMURA.gs / gameShare(s)), w: Math.round(SAWAMURA.w / gameShare(s)), era: SAWAMURA.era});
 /** Display name of an award id in a league (e.g. pitcher → 賽揚獎 in MLB). */
 export function awardName(id, league) {
   if (id === 'mvp') return 'MVP';
@@ -78,14 +80,16 @@ export function bestSlots(league, sub) {
 const SLOT_OF = pos => ['LF', 'CF', 'RF'].includes(pos) ? 'OF' : pos;
 
 // ---------------------------------------------------------------- Careers
+// WAR on the 81-game scale the Hall of Fame and retired-number lines were tuned on (rows of other lengths carry sg).
+const tunedWar = r => r.nw ?? (r.war || 0) * SEASON_GAMES / (r.sg || SEASON_GAMES);
 /** A player's game-world career: totals over every recorded season (optionally one league or one team). */
 export function careerTotals(rec, pid, {lg = null, tm = null, before = null} = {}) {
-  const pr = rec.players[pid]; const b = [], p = []; let war = 0, pw = 0; const years = new Set();
+  const pr = rec.players[pid]; const b = [], p = []; let war = 0, pw = 0, nwar = 0; const years = new Set();
   for (const row of pr?.seasons || []) {
     if (lg && row.lg !== lg) continue; if (tm && row.tm !== tm) continue; if (before != null && row.y >= before) continue;
-    addInto(b, row.b); addInto(p, row.p); war += row.war || 0; pw += row.pw || 0; years.add(row.y);
+    addInto(b, row.b); addInto(p, row.p); war += row.war || 0; nwar += tunedWar(row); pw += row.pw || 0; years.add(row.y);
   }
-  return {bat: unpack(b, BAT_KEYS), pit: unpack(p, PIT_KEYS), war: r1(war), pw: r1(pw), bw: r1(war - pw), seasons: years.size, hasBat: b.length > 0, hasPit: p.length > 0};
+  return {bat: unpack(b, BAT_KEYS), pit: unpack(p, PIT_KEYS), war: r1(war), nwar: r1(nwar), pw: r1(pw), bw: r1(war - pw), seasons: years.size, hasBat: b.length > 0, hasPit: p.length > 0};
 }
 /** League where a player spent most recorded seasons (his Hall of Fame league). */
 export function homeLeague(rec, pid) {
@@ -171,7 +175,8 @@ export function chooseAwards(rec, s, data, league = s.league, year = s.year) {
   }
   if (league === 'NPB') {
     // Sawamura Award: one starter from both leagues, or nobody (that is a story too).
-    const q = r => r.q && (r.q.gs || 0) >= SAWAMURA.gs && r.pl.w >= SAWAMURA.w && r.pl.era != null && r.pl.era <= SAWAMURA.era && r.q.outs >= qualOuts(teamGames(s, r.tm));
+    const line = sawamuraLine(s);
+    const q = r => r.q && (r.q.gs || 0) >= line.gs && r.pl.w >= line.w && r.pl.era != null && r.pl.era <= line.era && r.q.outs >= qualOuts(teamGames(s, r.tm));
     const w = pick(rows, r => r.pw + .15 * r.pl.w - .2 * r.pl.era + noise(rec, key(r.pid, 'pitcher'), .3), q);
     if (w) out.pitcher.push({sub: 'NPB', pid: w.pid, tm: w.tm}); else out.pitcherVacant = true;
   }
@@ -317,7 +322,7 @@ export function closeRegularSeason(w, league, datas) {
     pr.name = r.p.name; pr.league = league; pr.teamId = r.tm;
     if (r.p.jersey_number) pr.no = String(r.p.jersey_number);
     if (pr.seasons.some(x => x.y === year && x.lg === league)) continue;
-    const g = teamGames(s, r.tm), row = {y: year, lg: league, tm: r.tm, war: r1(r.war)};
+    const g = teamGames(s, r.tm), row = {y: year, lg: league, tm: r.tm, war: r1(r.war), ...(seasonGames(s) !== SEASON_GAMES ? {sg: seasonGames(s)} : {})};
     if (r.b) { row.b = packStats(r.b, BAT_KEYS); if (r.b.pa >= qualPA(g)) row.qb = 1; }
     if (r.q) { row.p = packStats(r.q, PIT_KEYS); row.pw = r1(r.pw || 0); if (r.q.outs >= qualOuts(g)) row.qp = 1; }
     pr.seasons.push(row);
@@ -344,10 +349,10 @@ export function closeRegularSeason(w, league, datas) {
     }
     s.clubAwards = mine.map(a => ({id: a.id, sub: a.sub, pid: a.pid, name: name(a.pid), homegrown: a.id === 'mvp' && homegrown(rec, a.pid, league, s.teamId), ...(a.id === 'mvp' && rec.players[a.pid]?.draft?.user ? {drafted: true} : {})}));
     // v4.2 慧眼: a player this GM drafted in round 3 or later has 15+ career WAR in this game world.
-    s.draftHits = Object.entries(rec.players).filter(([pid, pr]) => pr.draft?.user && pr.draft.round >= 3 && careerTotals(rec, pid).war >= 15).map(([pid]) => pid);
+    s.draftHits = Object.entries(rec.players).filter(([pid, pr]) => pr.draft?.user && pr.draft.round >= 3 && careerTotals(rec, pid).nwar >= 15).map(([pid]) => pid);
     const lines = awardLines(result, league, name, club).map(l => ({...l, own: index.get(l.pid) && teamOf(s, index.get(l.pid)) === s.teamId}));
     addNews(s, {category: 'milestone', teamIds: mine.length ? [s.teamId] : [], playerIds: [...new Set(lines.map(l => l.pid).filter(Boolean))], title: `${year} 年度頒獎（遊戲模擬）`, text: `${LEAGUE_NAME[league]}例行賽結束，年度獎項出爐。${mine.length ? `本隊 ${mine.length} 項得獎。` : ''}獎項依本遊戲成績模擬選出，不是真實預測。`, lines});
-    if (league === 'NPB' && result.pitcherVacant) addNews(s, {category: 'milestone', teamIds: [], title: `${year} 年澤村賞從缺`, text: '沒有先發投手同時達到 12 場先發、5 勝、防禦率 2.80 以下與規定投球局數，本年度澤村賞從缺（遊戲模擬）。'});
+    if (league === 'NPB' && result.pitcherVacant) addNews(s, {category: 'milestone', teamIds: [], title: `${year} 年澤村賞從缺`, text: `沒有先發投手同時達到 ${sawamuraLine(s).gs} 場先發、${sawamuraLine(s).w} 勝、防禦率 ${SAWAMURA.era.toFixed(2)} 以下與規定投球局數，本年度澤村賞從缺（遊戲模擬）。`});
     recordBreaks(rec, s, data, year);
     if (!s.aiOnly) rec.notices.push({type: 'awards', league, year});
   } else if (user && league !== w.userLeague) {
@@ -420,7 +425,7 @@ export function jerseyCase(rec, pid, league, teamId) {
   const war = r1(rows.reduce((a, r) => a + (r.war || 0), 0));
   const big = pr.awards.some(a => a.id === 'mvp' || a.id === 'pitcher');
   const titles = Object.entries(rec.champions[league] || {}).filter(([y, tm]) => tm === teamId && rec.awards[league]?.[y]?.core?.[teamId]?.includes(pid)).map(([y]) => Number(y));
-  if (war < JERSEY_WAR && !big && !titles.length) return null;
+  if (rows.reduce((a, r) => a + tunedWar(r), 0) < JERSEY_WAR && !big && !titles.length) return null;
   return {seasons: years.size, war, big, titles};
 }
 export const retiredNumbersOf = (w, teamId) => (recordsOf(w).retiredNumbers[teamId] || []).map(x => String(x.no));
@@ -474,7 +479,7 @@ export function hofScore(rec, pid) {
   const pr = rec.players[pid], c = careerTotals(rec, pid), count = id => (pr?.awards || []).filter(a => a.id === id).length;
   const best = (pr?.awards || []).filter(a => a.id.startsWith('best:')).length, titles = (pr?.awards || []).filter(a => TITLE_KEYS.includes(a.id)).length;
   const marks = HOF_MARKS.filter(([k, s, n]) => (k === 'b' ? c.bat[s] : c.pit[s]) >= n).length;
-  return r1(c.war + 8 * count('mvp') + 6 * count('pitcher') + 1.5 * best + titles + 3 * marks);
+  return r1(c.nwar + 8 * count('mvp') + 6 * count('pitcher') + 1.5 * best + titles + 3 * marks);
 }
 export const hofEligible = (rec, pid, year) => { const pr = rec.players[pid]; return !!pr && pr.retired != null && pr.retired <= year - 1 && !pr.hof && !pr.hofDropped && careerTotals(rec, pid).seasons >= HOF_SEASONS; };
 /** Yearly vote, run once per year when the offseason opens (after every league has finished). */
@@ -526,11 +531,11 @@ export function compactRecords(w, year) {
   const rec = recordsOf(w); let merged = 0;
   for (const pr of Object.values(rec.players)) {
     if (pr.retired == null || pr.retired > year - 5 || pr.awards.length || pr.compact) continue;
-    const war = pr.seasons.reduce((a, r) => a + (r.war || 0), 0); if (war >= 3) continue;
+    const war = pr.seasons.reduce((a, r) => a + tunedWar(r), 0); if (war >= 3) continue;
     const groups = new Map();
     for (const r of pr.seasons) {
       const k = r.lg + '|' + r.tm, g = groups.get(k) || {y: 0, n: 0, lg: r.lg, tm: r.tm, war: 0};
-      g.n++; g.war = r1(g.war + (r.war || 0));
+      g.n++; g.nw = r1((g.nw || 0) + tunedWar(r)); g.war = r1(g.war + (r.war || 0));
       if (r.b) g.b = addInto(g.b || [], r.b);
       if (r.p) { g.p = addInto(g.p || [], r.p); g.pw = r1((g.pw || 0) + (r.pw || 0)); }
       groups.set(k, g);

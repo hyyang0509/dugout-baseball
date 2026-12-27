@@ -11,11 +11,14 @@ const bases = Object.fromEntries(W.LEAGUE_ORDER.map(id => [id, W.toWorldScale(id
 
 test('all five starters take turns in the rotation', () => {
   const data = bases.KBO, s = makeSeason(data, 'kbo:HH', 7);
-  // 40 days: a 5-man turn gives each starter about 8 starts; an injury can cost one a few.
-  for (let i = 0; i < 40; i++) { if (s.event) resolveEvent(s, data, 0); nextDay(s, data); }
+  // 40 days: a 5-man turn gives each healthy starter about 8 starts. Since v4.4 a hurt starter misses turns and a
+  // spot starter takes them, so nobody carries more than a slightly enlarged share.
+  // Trade offers are declined (last choice), so the five stay the same.
+  const hurt = new Set();
+  for (let i = 0; i < 40; i++) { if (s.event) resolveEvent(s, data, s.event.choices.length - 1); nextDay(s, data); for (const p of data.players) if (s.condition[p.id].injury) hurt.add(p.id); }
   for (const t of data.teams) {
-    const starts = s.teams[t.id].rotation.map(id => s.pitching[id]?.gs || 0);
-    assert.ok(Math.min(...starts) >= 3 && starts.filter(n => n >= 6).length >= 4, `${t.zh} rotation starts ${starts}`);
+    const five = s.teams[t.id].rotation, starts = five.filter(id => !hurt.has(id)).map(id => s.pitching[id]?.gs || 0);
+    assert.ok(Math.min(...starts) >= 6 && Math.max(...five.map(id => s.pitching[id]?.gs || 0)) <= 11, `${t.zh} healthy rotation starts ${starts}`);
   }
 });
 
