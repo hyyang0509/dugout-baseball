@@ -683,3 +683,10 @@ html .team-badge,html[data-theme=dark] .team-badge,html .hero-team .team-badge,h
 :where(html:not([data-theme=dark])) :is(.intl-stage,.intl-game summary small){color:#5f6859}
 @media(max-width:640px){.intl-games{padding-inline:12px}.intl-game summary{gap:6px;font-size:13px}.intl-score{font-size:16px}}
 @media(max-width:640px){.intl-game summary .team-badge{display:none}.intl-game summary small{width:100%;margin-left:0}}
+
+/* v4.5 historical greats: a red 名 before the name wherever a player button or link appears */
+.tag.legend,[data-action=player][data-id^="legend:"]::before{display:inline-flex;align-items:center;justify-content:center;padding:0 5px;height:18px;font-size:11px;font-weight:800;line-height:18px;border-radius:3px;background:#c4202f!important;color:#fff!important;vertical-align:middle}
+.tag.legend{margin-left:6px}
+[data-action=player][data-id^="legend:"]::before{content:"名";margin-right:5px}
+g[data-action=player]::before{content:none}
+.legend-options,.season-options{grid-template-columns:repeat(2,minmax(0,1fr))}

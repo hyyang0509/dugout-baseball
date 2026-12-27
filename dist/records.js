@@ -3,9 +3,9 @@
 // Everything counts from the first season this save recorded (2027 for new worlds); real players'
 // careers before 2027 are not in the data. Awards and Hall of Fame votes are game simulations.
 // Pure functions on the world object; the screens live in app.js.
-import {hasBat, hasPitch, primaryPosition, teamOf, addNews, clamp, idHash, playerAge, SEASON_GAMES, seasonGames, gameShare} from './engine.js?v=51';
-import {batWar, pitWar, warContext, batLine, pitchLine} from './stats.js?v=51';
-import {MLB_DIVISION, NPB_LEAGUE} from './postseason.js?v=51';
+import {hasBat, hasPitch, primaryPosition, teamOf, addNews, clamp, idHash, playerAge, SEASON_GAMES, seasonGames, gameShare, isLegend} from './engine.js?v=52';
+import {batWar, pitWar, warContext, batLine, pitchLine} from './stats.js?v=52';
+import {MLB_DIVISION, NPB_LEAGUE} from './postseason.js?v=52';
 
 export const RECORDS_VERSION = 1;
 // Season rows store counting stats as arrays in this order (smaller saves).
@@ -126,6 +126,7 @@ function pick(rows, score, filter = () => true) {
 
 /** Real players count as rookies through age 23 in 2027 with under 130 AB and 50 IP before this season; generated rookies in their first two years. */
 export function rookieEligible(rec, p, year) {
+  if (isLegend(p)) return false; // v4.5: a great at his peak is no rookie
   if (p.simulated || p.rookieYear != null) return p.rookieYear != null && p.rookieYear >= year - 1;
   const birth = Number(p.birth_date?.slice(0, 4)); if (!birth || 2027 - birth > 23) return false;
   const prior = careerTotals(rec, p.id, {before: year});

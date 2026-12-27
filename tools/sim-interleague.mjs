@@ -1,9 +1,9 @@
 // v4.3 calibration: league-vs-league win rates in the international sandbox, and Asia Series odds.
 // Not part of npm test. Usage: node tools/sim-interleague.mjs [games per pairing] [tournaments]
 import fs from 'node:fs';
-import * as W from '../dist/world.js?v=51';
-import * as I from '../dist/intl.js?v=51';
-import {random, idHash, overall, teamOf} from '../dist/engine.js?v=51';
+import * as W from '../dist/world.js?v=52';
+import * as I from '../dist/intl.js?v=52';
+import {random, idHash, overall, teamOf} from '../dist/engine.js?v=52';
 
 const N = Number(process.argv[2] || 600), T = Number(process.argv[3] || 300);
 const raw = id => JSON.parse(fs.readFileSync(new URL(`../dist/data/roster_${id.toLowerCase()}.json`, import.meta.url), 'utf8'));
