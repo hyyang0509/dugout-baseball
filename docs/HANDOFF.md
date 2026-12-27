@@ -262,3 +262,11 @@
 - assignFielding 在沒有 preferred（玩家指定守位）時直接回傳 bestNine 的守位（先正常、再緊急；opts.strict 不用緊急）；有 preferred 時仍走原本的增廣路徑與防守交換，所以玩家手動守位與交易後原位替換不變。
 - 過去的增廣路徑演算法只保證可行配對，會在 DH 或後段守位把強打擠下、拉進弱的補位球員（MLB 種子 77 開季時 240 個守位中 23 個有明顯更好的板凳球員）。gm.js 的 teamProfile／bestLineup 都用 autoLineup，所以一起修正。
 
+## v4.4 球季長度與傷病
+
+- w.seasonMode（full／half）決定各聯盟場次：engine.js 的 gamesFor(league,mode)、REAL_GAMES。makeSeason 第 4 個參數與 advanceSeason 的 opts.games 是場次；直接呼叫 makeWorld／makeSeason 的預設仍是半季 81 場（測試與工具用），app 開新遊戲預設 full。沒有 seasonMode 的舊存檔在 restoreWorld 補成 full，只影響下一季。
+- SEASON_GAMES=81 是所有係數的校準基準。gameShare(s)=81／本季場次，「每季總量應固定」的項目都要乘或除以它；新增與場次有關的門檻時照做。季後賽收入不縮放。
+- makeSchedule(ids,length)：30 隊 81 場維持舊演算法（舊存檔相容），其他用 roundRobinSchedule；偶數場次主客場完全相等。
+- 傷病：nextDay 在比賽後呼叫 rollInjuries，機率 INJURY_RATE × gameShare × injuryRisk。以週計算，weekGames(s)=場次／26。condition.injury 是剩餘比賽日，999 表示整季報銷（isSeasonEnding），injuryName 是傷名；顯示一律用 injuryText(s,c)。
+- 傷病用獨立種子 s.injuryRng（mulberry32）。不可改用 random()：xorshift 在抽到極小值後，下一個數也偏小，會讓傷勢分級失真。
+- 紀錄室每季資料多了 sg（場次，81 場時省略）；careerTotals().nwar 是換算成 81 場的 WAR，名人堂、退休背號與慧眼用它判斷，畫面顯示仍是實際 WAR。

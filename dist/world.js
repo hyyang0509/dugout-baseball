@@ -1,8 +1,8 @@
 // World mode: MLB, NPB, KBO and CPBL run side by side in one save, on one rating scale.
 // Each league keeps its own season state (schedule, standings, playoffs); the user
 // manages one club and the other two leagues are fully simulated by the AI.
-import {recordsOf, observeDay, emptyRecords, syncHonors} from './records.js?v=50';
-import {makeSeason, nextDay, seasonData, migrateSeason, standings, overall, ovr, primaryPosition, hasBat, hasPitch, teamOf, addNews, VERSION, LEAGUE_SCALE, worldRating, salaryOf, rookieCeiling, ROOKIE_CEILING_MODEL} from './engine.js?v=50';
+import {recordsOf, observeDay, emptyRecords, syncHonors} from './records.js?v=51';
+import {makeSeason, nextDay, seasonData, migrateSeason, standings, overall, ovr, primaryPosition, hasBat, hasPitch, teamOf, addNews, VERSION, LEAGUE_SCALE, worldRating, salaryOf, rookieCeiling, ROOKIE_CEILING_MODEL, gamesFor, SEASON_MODES} from './engine.js?v=51';
 
 export const WORLD_VERSION = 1;
 export const WORLD_KEY = 'dugout.world.v1';
@@ -51,17 +51,17 @@ export const userSeason = w => w.leagues[w.userLeague];
 export const leagueOfTeam = (w, teamId) => LEAGUE_ORDER.find(id => w.leagues[id]?.teams?.[teamId]);
 
 /** Creates a fresh world. `bases` maps league id to world-scaled roster data. */
-export function makeWorld(bases, userLeague, teamId, seed = Date.now()) {
+export function makeWorld(bases, userLeague, teamId, seed = Date.now(), {seasonMode = 'half'} = {}) {
   if (!bases[userLeague]?.teams.some(t => t.id === teamId)) throw new Error('找不到這支球隊。');
   const leagues = {};
   LEAGUE_ORDER.forEach((id, i) => {
-    const s = makeSeason(bases[id], id === userLeague ? teamId : null, ((seed >>> 0) + i * 7919) >>> 0);
+    const s = makeSeason(bases[id], id === userLeague ? teamId : null, ((seed >>> 0) + i * 7919) >>> 0, gamesFor(id, seasonMode));
     if (id !== userLeague) s.aiOnly = true;
     ensureContracts(s, bases[id]);
     leagues[id] = s;
   });
   const createdAt = new Date().toISOString();
-  return {kind: 'world', worldVersion: WORLD_VERSION, userLeague, teamId, year: leagues[userLeague].year, leagues, digest: [], createdAt, records: emptyRecords(leagues[userLeague].year, 'seed|' + (seed >>> 0))};
+  return {kind: 'world', worldVersion: WORLD_VERSION, seasonMode, userLeague, teamId, year: leagues[userLeague].year, leagues, digest: [], createdAt, records: emptyRecords(leagues[userLeague].year, 'seed|' + (seed >>> 0))};
 }
 
 // Contracts: years left including the current season (1 = expires after this season).
@@ -262,6 +262,11 @@ export function restoreWorld(parsed, bases) {
   }
   if (!parsed.leagues[parsed.userLeague].teams[parsed.teamId]) throw new Error('存檔格式不符');
   parsed.digest ??= [];
+  // v4.4: older worlds finish this season as it is and play full seasons from the next one (switchable in the office).
+  if (!SEASON_MODES[parsed.seasonMode]) {
+    parsed.seasonMode = 'full';
+    addNews(userSeason(parsed), {category: 'world', teamIds: [parsed.teamId], title: '下一季起改打完整球季', text: '本季照原本場次打完。下一季起各聯盟改用真實場次：美職 162、日職 143、韓職 144、中職 120 場。想維持 81 場半季，可以到「球團辦公室」的「存檔與設定」更改。'});
+  }
   scouting(parsed);
   // v4.1: records start from the next data point for older saves.
   recordsOf(parsed);

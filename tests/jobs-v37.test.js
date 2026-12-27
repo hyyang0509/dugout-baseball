@@ -1,12 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import * as W from '../dist/world.js?v=50';
-import * as O from '../dist/offseason.js?v=50';
-import * as J from '../dist/jobs.js?v=50';
-import {careerOf, careerTotals} from '../dist/career.js?v=50';
-import {resolveEvent, positionsOf} from '../dist/engine.js?v=50';
-import {gmOf, ensureFront, setDifficulty, jobLost} from '../dist/front.js?v=50';
+import * as W from '../dist/world.js?v=51';
+import * as O from '../dist/offseason.js?v=51';
+import * as J from '../dist/jobs.js?v=51';
+import {careerOf, careerTotals} from '../dist/career.js?v=51';
+import {resolveEvent, positionsOf} from '../dist/engine.js?v=51';
+import {gmOf, ensureFront, setDifficulty, jobLost} from '../dist/front.js?v=51';
 
 const raw = id => JSON.parse(fs.readFileSync(new URL(`../dist/data/roster_${id.toLowerCase()}.json`, import.meta.url), 'utf8'));
 const bases = Object.fromEntries(W.LEAGUE_ORDER.map(id => [id, W.toWorldScale(id, raw(id))]));
@@ -100,6 +100,9 @@ test('poaching: the new club pays the old one, and leaving early costs reputatio
   W.finishWorld(w, W.worldDatas(w, bases)); // no more days settle while the move happens
   const idx = m.offers.findIndex(o => !o.blocked);
   assert.ok(idx >= 0, JSON.stringify(m.offers));
+  // An ordinary last season: after a title the reputation sits at the cap of 100 with or without the penalty.
+  if (process.env.SHOW) console.log('reputation', J.reputationNow(w), 'champion', g.history[0].champion);
+  Object.assign(g.history[0], {w: 41, l: 40, champion: false, rounds: 0, grade: 60, titleIds: []});
   const o = m.offers[idx], oldTeam = w.teamId, repBefore = J.reputationNow(w);
   const before = [w.leagues.CPBL.finance[oldTeam].cash, w.leagues[o.league].finance[o.teamId].cash];
   assert.ok(o.compensation > 0);
