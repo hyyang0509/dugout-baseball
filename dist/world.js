@@ -1,8 +1,8 @@
 // World mode: MLB, NPB, KBO and CPBL run side by side in one save, on one rating scale.
 // Each league keeps its own season state (schedule, standings, playoffs); the user
 // manages one club and the other two leagues are fully simulated by the AI.
-import {recordsOf, observeDay, emptyRecords, syncHonors} from './records.js?v=51';
-import {makeSeason, nextDay, seasonData, migrateSeason, standings, overall, ovr, primaryPosition, hasBat, hasPitch, teamOf, addNews, VERSION, LEAGUE_SCALE, worldRating, salaryOf, rookieCeiling, ROOKIE_CEILING_MODEL, gamesFor, SEASON_MODES} from './engine.js?v=51';
+import {recordsOf, observeDay, emptyRecords, syncHonors} from './records.js?v=52';
+import {makeSeason, nextDay, seasonData, migrateSeason, standings, overall, ovr, primaryPosition, hasBat, hasPitch, teamOf, addNews, VERSION, LEAGUE_SCALE, worldRating, salaryOf, rookieCeiling, ROOKIE_CEILING_MODEL, gamesFor, SEASON_MODES} from './engine.js?v=52';
 
 export const WORLD_VERSION = 1;
 export const WORLD_KEY = 'dugout.world.v1';
@@ -51,7 +51,7 @@ export const userSeason = w => w.leagues[w.userLeague];
 export const leagueOfTeam = (w, teamId) => LEAGUE_ORDER.find(id => w.leagues[id]?.teams?.[teamId]);
 
 /** Creates a fresh world. `bases` maps league id to world-scaled roster data. */
-export function makeWorld(bases, userLeague, teamId, seed = Date.now(), {seasonMode = 'half'} = {}) {
+export function makeWorld(bases, userLeague, teamId, seed = Date.now(), {seasonMode = 'half', legends = false} = {}) {
   if (!bases[userLeague]?.teams.some(t => t.id === teamId)) throw new Error('找不到這支球隊。');
   const leagues = {};
   LEAGUE_ORDER.forEach((id, i) => {
@@ -61,7 +61,7 @@ export function makeWorld(bases, userLeague, teamId, seed = Date.now(), {seasonM
     leagues[id] = s;
   });
   const createdAt = new Date().toISOString();
-  return {kind: 'world', worldVersion: WORLD_VERSION, seasonMode, userLeague, teamId, year: leagues[userLeague].year, leagues, digest: [], createdAt, records: emptyRecords(leagues[userLeague].year, 'seed|' + (seed >>> 0))};
+  return {kind: 'world', worldVersion: WORLD_VERSION, seasonMode, legends, userLeague, teamId, year: leagues[userLeague].year, leagues, digest: [], createdAt, records: emptyRecords(leagues[userLeague].year, 'seed|' + (seed >>> 0))};
 }
 
 // Contracts: years left including the current season (1 = expires after this season).

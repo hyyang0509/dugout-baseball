@@ -2,9 +2,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import * as W from '../dist/world.js?v=51';
-import * as E from '../dist/engine.js?v=51';
-import {sawamuraLine, careerTotals, hofScore, emptyRecords} from '../dist/records.js?v=51';
+import * as W from '../dist/world.js?v=52';
+import * as E from '../dist/engine.js?v=52';
+import {sawamuraLine, careerTotals, hofScore, emptyRecords} from '../dist/records.js?v=52';
 
 const raw = id => JSON.parse(fs.readFileSync(new URL(`../dist/data/roster_${id.toLowerCase()}.json`, import.meta.url), 'utf8'));
 const bases = Object.fromEntries(W.LEAGUE_ORDER.map(id => [id, W.toWorldScale(id, raw(id))]));

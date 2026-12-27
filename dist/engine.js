@@ -1,7 +1,7 @@
 // DUGOUT simulation v4. Seeded randomness, browser-independent engine.
-import {STORIES,STORY_BY_ID,RARITY_WEIGHT,RARITY_LABEL,traitsOf,TRAIT_LABELS,TRAIT_HINTS} from './stories.js?v=51';
+import {STORIES,STORY_BY_ID,RARITY_WEIGHT,RARITY_LABEL,traitsOf,TRAIT_LABELS,TRAIT_HINTS} from './stories.js?v=52';
 export {STORIES,RARITY_LABEL,TRAIT_LABELS,TRAIT_HINTS};
-import {formatFor,startPlayoffs,advancePlayoffs,seriesDone,seriesGame,migratePlayoffs,playoffPicture,teamAlive} from './postseason.js?v=51';
+import {formatFor,startPlayoffs,advancePlayoffs,seriesDone,seriesGame,migratePlayoffs,playoffPicture,teamAlive} from './postseason.js?v=52';
 export const VERSION=5;
 export const SEASON_GAMES=81;
 // v2.7: more stories, shown less often (was .40).
@@ -943,8 +943,10 @@ export const STORY_SCENARIOS={
  injury:['bathroom','luggage','cooking','sneeze','pet','sleep'],
  offfield:['curfew','late','interview','social']
 };
+// v4.5 historical greats are real people, some of them no longer living: they never appear in off-field stories.
+export const isLegend=p=>String(p?.id||'').startsWith('legend:');
 function storyEvent(s,data,teamId,type,forcedScenario){
- const roster=rosterFor(s,data,teamId).filter(p=>!s.condition[p.id].injury),p=roster[Math.floor(random(s)*roster.length)];
+ const roster=rosterFor(s,data,teamId).filter(p=>!s.condition[p.id].injury&&!isLegend(p)),p=roster[Math.floor(random(s)*roster.length)];
  if(!p)return null;
  const other=roster.filter(q=>q.id!==p.id),q=other[Math.floor(random(s)*other.length)]||p;
  const list=STORY_SCENARIOS[type],scenario=forcedScenario||list[Math.floor(random(s)*list.length)];
@@ -1049,7 +1051,7 @@ function applyClubhouseChoice(s,data,e,index){
 // ---- Story deck: context-weighted, rarity-tiered events with follow-up chains.
 export function playerTraits(s,p){return traitsOf(p,p.birth_date?playerAge(s,p):null);}
 function storyContext(s,data,teamId){
- const roster=rosterFor(s,data,teamId).filter(p=>!s.condition[p.id].injury);
+ const roster=rosterFor(s,data,teamId).filter(p=>!s.condition[p.id].injury&&!isLegend(p));
  let streak=0;for(const g of s.history){if(g.away!==teamId&&g.home!==teamId)continue;const won=g.winner===teamId;if(!streak)streak=won?1:-1;else if(won===(streak>0))streak+=won?1:-1;else break;}
  const club=s.teams[teamId];
  return {league:data.league||s.league||'MLB',roster,streak,rank:standings(s).findIndex(([id])=>id===teamId)+1,teams:data.teams.length,day:Math.round(s.day*gameShare(s)),games:club.w+club.l,cash:s.finance[teamId]?.cash||0,morale:club.morale??50,flags:s.storyFlags||{},

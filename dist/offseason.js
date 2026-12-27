@@ -1,10 +1,11 @@
 // World offseason: expiring contracts, a cross-league free-agent market, foreign-player
 // quotas, then the usual aging/retirement/rookie rollover for every league.
-import {advanceSeason, gamesFor, idHash, contractAsk, releaseCheck, releasePlayer, salaryFor, overall, hasBat, hasPitch, teamOf, random, addNews, salaryOf, marketSalary, LEAGUE_PAY, teamStrategy, playerAge, positionsOf, worldRating, payroll, luxuryLine, luxuryTax, moneyScale, LUXURY_MARGIN} from './engine.js?v=51';
-import {hallOfFameVote, recordRetirements, compactRecords, syncHonors, recordsOf} from './records.js?v=51';
-import {LEAGUE_ORDER, LEAGUE_NAME, HOME_LEAGUE, isForeign, userSeason, worldDatas, finishWorld, ensureContracts, trimAI} from './world.js?v=51';
-import {playAsiaSeries, playExhibitions, intlOf} from './intl.js?v=51';
-import {openDraft, autoDraft, draftees as draftList, recordDraft, ROSTER_CAP, focusCost, isProspect} from './draft.js?v=51';
+import {drawLegends} from './legends.js?v=52';
+import {advanceSeason, gamesFor, isLegend, idHash, contractAsk, releaseCheck, releasePlayer, salaryFor, overall, hasBat, hasPitch, teamOf, random, addNews, salaryOf, marketSalary, LEAGUE_PAY, teamStrategy, playerAge, positionsOf, worldRating, payroll, luxuryLine, luxuryTax, moneyScale, LUXURY_MARGIN} from './engine.js?v=52';
+import {hallOfFameVote, recordRetirements, compactRecords, syncHonors, recordsOf} from './records.js?v=52';
+import {LEAGUE_ORDER, LEAGUE_NAME, HOME_LEAGUE, isForeign, userSeason, worldDatas, finishWorld, ensureContracts, trimAI} from './world.js?v=52';
+import {playAsiaSeries, playExhibitions, intlOf} from './intl.js?v=52';
+import {openDraft, autoDraft, draftees as draftList, recordDraft, ROSTER_CAP, focusCost, isProspect} from './draft.js?v=52';
 
 // How attractive a league is to a free agent, on top of the money.
 // v2.0: gaps narrowed so more players cross leagues.
@@ -136,6 +137,14 @@ export function startOffseason(previous, bases) {
       const ovr = Math.round(overall(p)), age = year - Number(p.birth_date?.slice(0, 4) || 1998);
       freeAgents.push({id: p.id, name: p.name, league: w.userLeague, teamId: 'FA', ovr, age, position: p.position, origin: p.origin || 'INTL', pitcher: isPitcherOnly(p), value: marketSalary(p)});
     } }
+  // v4.5: now and then a historical great joins the market at his peak (only in worlds that opted in).
+  const greats = drawLegends(w, datas);
+  for (const {league, player: p} of greats) {
+    const s = w.leagues[league];
+    s.playerPool = [...(s.playerPool || datas[league].players), p];
+    (s.ownership ??= {})[p.id] = 'FA'; s.condition[p.id] = {energy: 100, injury: 0, form: 0, formDays: 0};
+    freeAgents.push({id: p.id, name: p.name, league, teamId: 'FA', ovr: Math.round(overall(p)), age: year - Number(p.birth_date.slice(0, 4)), position: p.position, origin: p.origin, pitcher: isPitcherOnly(p), value: marketSalary(p)});
+  }
   // Posting requests from NPB/KBO/CPBL natives who are still under contract.
   const postingRequests = [];
   for (const id of ['NPB', 'KBO', 'CPBL']) {
@@ -159,6 +168,7 @@ export function startOffseason(previous, bases) {
   // v4.2: the amateur draft (fictional prospects). Other leagues draft at once; the user's league waits for the user.
   w.offseason.rosterStart = w.teamId ? clubPlayers(w, datas, w.userLeague, w.teamId).length : 0;
   openDraft(w, datas);
+  for (const {league, player: p} of greats) addNews(user, {category: 'world', teamIds: [], playerIds: [p.id], title: `歷史名將 ${p.name} 現身自由球員市場`, text: `${LEAGUE_NAME[league]}歷史名將 ${p.name} 以巔峰狀態進入自由球員市場，四個聯盟的球隊都可以出價（遊戲虛構情節，能力與年齡為遊戲估計）。`});
   const posted = freeAgents.filter(r => r.posting).length;
   addNews(user, {category: 'world', teamIds: [], title: `${year} 休賽季開始：自由球員市場開張`, text: `四個聯盟共有 ${freeAgents.length - posted} 名自由球員進入市場，另有 ${posted} 名日職、中職球員透過入札挑戰美職；你的球隊有 ${userExpiring.length} 名球員合約到期${postingRequests.length ? `，${postingRequests.length} 名球員提出入札請求` : ''}。`});
   return w;
@@ -424,6 +434,8 @@ export function completeOffseason(previous, bases, opts = {}) {
   // 4. Unsigned free agents leave the three leagues.
   const gone = new Set(departed.map(r => r.id));
   for (const id of LEAGUE_ORDER) pools[id] = pools[id].filter(p => !gone.has(p.id));
+  // A great who signed never comes back as a free newcomer; one nobody signed may return another year.
+  if (w.legends) w.legendsUsed = [...new Set([...(w.legendsUsed || []), ...LEAGUE_ORDER.flatMap(id => pools[id].filter(isLegend).map(p => p.id))])];
   // 5. Hand each league its new player pool, then run the normal yearly rollover.
   const teamName = (league, teamId) => bases[league].teams.find(t => t.id === teamId)?.zh || teamId;
   const leagues = {}, taxReport = {}, retiredPlayers = [], settled = {}, costs = {};

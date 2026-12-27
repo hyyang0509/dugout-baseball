@@ -270,3 +270,12 @@
 - 傷病：nextDay 在比賽後呼叫 rollInjuries，機率 INJURY_RATE × gameShare × injuryRisk。以週計算，weekGames(s)=場次／26。condition.injury 是剩餘比賽日，999 表示整季報銷（isSeasonEnding），injuryName 是傷名；顯示一律用 injuryText(s,c)。
 - 傷病用獨立種子 s.injuryRng（mulberry32）。不可改用 random()：xorshift 在抽到極小值後，下一個數也偏小，會讓傷勢分級失真。
 - 紀錄室每季資料多了 sg（場次，81 場時省略）；careerTotals().nwar 是換算成 81 場的 WAR，名人堂、退休背號與慧眼用它判斷，畫面顯示仍是實際 WAR。
+
+## v4.5 歷史名將
+
+- dist/legends.js：名單 LEGENDS（世界尺度能力值）、drawLegends(w,datas)、legendPlayer、legendAge（真實巔峰年齡限制在 25–30 歲）。資料來源見 docs/LEGENDS.md；增刪名單時兩邊一起改。
+- w.legends：true／false 由開局決定；undefined 表示 v4.5 之前的存檔，「存檔與設定」會顯示加入按鈕（join-legends）。w.legendsUsed 是已被簽下過的 id，不再出現。
+- startOffseason 抽人（LEGEND_CHANCE 每聯盟每年 25%，LEGEND_MAX_ACTIVE 2），放進該聯盟 playerPool、ownership 為 'FA'，再進 freeAgents。沒人簽的由 completeOffseason 既有流程移除。抽籤用 mulberry32，種子為世界種子＋年份＋聯盟，不影響其他亂數。
+- id 開頭是 legend:，用 engine.js 的 isLegend(p) 判斷。storyContext 與 storyEvent 排除名將；新增任何以真人為主角的場外事件時也必須排除。rookieEligible 排除名將。
+- 標記：styles.css 依 data-id^="legend:" 自動加在球員按鈕前；球員卡標題用 legendTag(p)。
+- 資產版本號 v=52。
